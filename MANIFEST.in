@@ -1,0 +1,5 @@
+include LICENSE NOTICE.md SECURITY.md demo.sh
+recursive-include examples/relay *.py *.md *.json
+include docs/evidence.md docs/replay.gif
+recursive-include tests *.py
+global-exclude *.pyc

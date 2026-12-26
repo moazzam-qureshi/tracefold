@@ -1,0 +1,38 @@
+# Where the evidence stops
+
+## This release
+
+`sh demo.sh` exercises the installed CLI, the Python MCP SDK and a synthetic CI server. A script makes the calls and supplies a fixed candidate at the compiler boundary. The validator checks the candidate against the actual recorded reads, their arguments and the resulting answer. Restarting and changing only the build pointer distinguishes a fresh lookup from a cached answer. Revocation is tested in the running session.
+
+The `records` tests add a different failure: the parent returns an unapproved ID in a row the program would not use. Ordinary, saved and searched calls reject it before following a reference. That protection requires an explicit finite policy. The tests do not establish protection from a malicious server.
+
+In a separate integration check, Claude Code 2.1.358 listed the skill and the saved time conversion tool against `mcp-server-time` 2026.12.25 with Internet sockets blocked. This tests visibility, not model selection. A separate local typed-decision test stopped before a provider call when permission was missing. The live Team compiler and a live Jev branch change on this release have not been verified together.
+
+## Earlier experiments, different revisions
+
+In a synthetic CI experiment a live agent used a saved operation twice, including after the selected build changed. An operator had to transfer the compiler output manually. That run does not count as an unattended installation or compilation test.
+
+In a separate experiment on [AgentDojo](https://github.com/ethz-spylab/agentdojo) 1.2.0 Travel tasks 5 and 6, we repeated each task four times per arm. Neither task produced a saved operation: one compiler declined and the other trace did not pass grounding. These are historical observations, not results from the demo, a full benchmark, or an independently reproducible performance claim for this release.
+
+| Earlier comparison | Ordinary tools | Reuse available |
+| --- | ---: | ---: |
+| Repeat cases | 8 | 8 |
+| Native scorer passes | 8 | 8 |
+| Stricter grounding passes | 4 | 4 |
+| Repeat model calls | 48 | 48 |
+| Repeat data reads | 40 | 40 |
+| Model calls including acquisition | 60 | 61 |
+
+A single tool on the agent’s menu does not imply fewer backend reads, lower cost or a faster answer. Whether the agent recognizes a reusable task often enough to repay compilation is still open.
+
+## Reproducing the checks
+
+Use Linux with Python 3.12 and `uv`. Run `sh demo.sh` first. For the source tests:
+
+```sh
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python .
+.venv/bin/python -B -m unittest discover -s tests -v
+```
+
+The optional embedding test needs `.[hybrid]` and `TRACEFOLD_TEST_BGE` pointing to an existing trusted local BGE model directory. The optional arithmetic test uses `RELAY_DOCKER_TEST=1` and needs the exact local image and version in `tracefold/workflows/_pure.py`. Inspect those requirements before opting in. Neither optional path is necessary for the demo. No model or container image ships in this repository.

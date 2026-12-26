@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tracefold-local"
+version = "0.1.0a1"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE.md"]
+description = "Recover small read-only routines from successful tool traces"
+requires-python = ">=3.11"
+dependencies = ["jsonschema>=4.21,<5"]
+
+[project.scripts]
+tracefold = "tracefold.relay.__main__:main"
+
+[project.optional-dependencies]
+hybrid = ["lancedb==0.42.1", "numpy>=2,<3", "onnxruntime>=1.20,<2", "tokenizers==0.22.2"]
+
+[tool.setuptools]
+packages = ["tracefold", "tracefold.workflows", "tracefold.relay"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "RUF", "BLE"]
