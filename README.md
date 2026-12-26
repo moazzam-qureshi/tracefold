@@ -1,55 +1,50 @@
-# Tracefold
+![Tracefold — Workflow compiler for Claude Code](docs/tracefold.png)
 
-Turn a successful sequence of read-only MCP calls into a tool you can use again. The tool fetches current data each time.
+**Turn a Claude Code workflow into a single MCP tool.**
 
-![Tracefold demo: the same tool follows a changed build and stops when access is revoked](docs/replay.gif)
+In your editor, *Extract Function* turns a block of code into a function you can call again. Tracefold does the same for the tool calls behind a task Claude just finished.
 
-Suppose you ask which release is in CI. The agent looks up the selected build, takes its ID and checks its status. Tomorrow you want the same lookup, but yesterday’s build ID is exactly the wrong thing to remember.
+[Quickstart](#quickstart) · [Claude Code setup](examples/relay/README.md#use-a-project-with-an-existing-server) · [Watch the 34s demo](docs/replay.gif) · [Releases](https://github.com/moazzam-qureshi/tracefold/releases) · [MIT](LICENSE)
 
-Tracefold saves the dependency between those reads. One call to `current_release()` still makes **two fresh reads**. The agent can use the original tools instead.
+## “Did the latest build pass?”
 
-## Run the demo
+The first time you ask, Claude looks up the current build, takes its ID and passes it to the status tool. Save that workflow as `current_release()` and the next session can do it in one call.
 
-On Linux with [uv](https://docs.astral.sh/uv/), from the repository root:
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/calls-mobile.png">
+  <img src="docs/calls.png" alt="First run: current_build and build_status return r14 passed. Next session: current_release returns r15 pending.">
+</picture>
+
+The saved tool looks up the ID every time. When the build changes from `b1` to `b2`, it checks `b2`. **One call from Claude, two fresh reads from your server.**
+
+## Quickstart
+
+Run the example on Linux with [uv](https://docs.astral.sh/uv/). No Claude account or API key required.
 
 ```sh
+git clone https://github.com/moazzam-qureshi/tracefold.git
+cd tracefold
 sh demo.sh
 ```
 
-The first run downloads Python dependencies. It starts a disposable project and a real local MCP server. It needs no model account. The script supplies a small reviewable program in place of a live compiler response. It checks the original trace, restarts the relay, changes the selected build and revokes access during the last session.
+The demo starts a local MCP server, switches builds between sessions, then revokes access. You'll see `r14 · passed`, then `r15 · pending`, then a blocked read. It uses a [fixed program](examples/relay/check.py) instead of calling a model. The first run downloads dependencies.
 
-| Source state | Same saved tool |
-| --- | --- |
-| Build `b1` selected | `r14` · passed |
-| Build `b2` selected | `r15` · pending |
-| Grant revoked | Both the saved tool and ordinary reads stop |
+## Why not just write a skill?
 
-See the [server](examples/relay/projects.py), [fixture and assertions](examples/relay/check.py) and [input data](examples/relay/builds.json). The demo checks the mechanism. It does not measure a model’s ability to learn or select the tool.
+A skill can tell Claude which steps to take. A saved tool **executes** them. If a workflow always starts with “find the current record, then fetch its details,” you can give Claude that whole operation without writing a custom MCP server.
 
-## Use it with Claude Code
+For a one-off question, keep using the original tools. They'll still be there when you need them. Asking about *last week's* build, for example, shouldn't trigger `current_release()`.
 
-[Follow the setup guide](examples/relay/README.md) to install from this checkout, inspect a local stdio server and choose the reads you trust. **Do not install by bare package name.** This project is distributed from this repository.
+## Use it with your own tools
 
-1. `tracefold init` grants selected reads and installs a project skill. `tracefold launch` starts a restricted Claude Code session. It does not scrape previous conversations.
-2. The agent can nominate a successful trace. You review the packet before `tracefold compile` sends it to Claude Opus. A second review covers the resulting program. Tracefold checks it against the captured reads and answer before registration.
-3. The next session can call the saved operation, search for it, or use ordinary tools. Each read checks the current grant. A failure returns control to the caller.
+Tracefold works with trusted, local stdio MCP servers in your project's `.mcp.json`. It leaves that file alone.
 
-A program can follow structured fields, iterate a bounded list and return a projection. Optional TypeSafe Jev support puts a fixed-choice decision between two reads, with explicit disclosure approval and a refusal path. The choice cannot grant access. See the [program interpreter](tracefold/workflows/_program.py) and [decision boundary](tracefold/relay/decision.py).
+1. **Run a task.** Choose the read-only tools to allow, then start a restricted session with `tracefold launch`. Claude can suggest saving a workflow after it succeeds.
+2. **Review the run.** Use `tracefold pending` to find the workflow and `tracefold review KEY` to inspect the calls, inputs and results.
+3. **Compile it.** With your approval, `tracefold compile KEY` sends that example to Claude Opus. You review the proposed program. Tracefold checks it against the original calls and answer before adding the tool to your project.
 
-## What to trust
+[Connect your first MCP server →](examples/relay/README.md#use-a-project-with-an-existing-server)
 
-This experimental release targets trusted local servers. By default a named read grant covers **every valid argument**. For a finite set of records, [specify exact request and response rules](examples/relay/README.md#limit-a-read-to-particular-records). A bad parent result then stops before the next lookup. Tracefold cannot replace your server’s access controls.
+**Before you connect:** This is an alpha. Allowing a tool permits all valid arguments unless you [restrict it to specific records](examples/relay/README.md#limit-a-read-to-particular-records). Run `tracefold revoke` to stop future reads. Live compilation and optional Jev decisions can send data to external providers and incur charges.
 
-The live compiler and optional Jev path can send data to third parties and can incur costs. Use synthetic data first. Read [security and data handling](SECURITY.md) before granting tools.
-
-## Evidence and limits
-
-The offline checks cover capture, replay, restarts, scope and revocation. A real Claude Code client could see the saved tool in a clean profile. We have **not** verified autonomous compilation through the current Team client followed by live Jev reuse on this release. Earlier experiments used different builds. In one matched AgentDojo Travel comparison the baseline and the reuse arm each made 48 model calls. No workflow was saved. We make no general speed or cost claim. [What we measured](docs/evidence.md).
-
-Run the included tests after installing the project:
-
-```sh
-python -m unittest discover -s tests -v
-```
-
-Optional local embedding and Docker tests need their own prerequisites. See [the test notes](docs/evidence.md#reproducing-the-checks). Contributions should include a case where reuse is correct and a nearby case where it must stop.
+[Security and privacy](SECURITY.md) · [What we've tested](docs/evidence.md) · [Run the tests](docs/evidence.md#reproducing-the-checks)
