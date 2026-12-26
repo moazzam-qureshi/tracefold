@@ -1,25 +1,63 @@
-![Tracefold — Workflow compiler for Claude Code](docs/tracefold.png)
+![Tracefold — A JIT compiler for AI agents](docs/tracefold.png)
 
-**Turn a Claude Code workflow into a single MCP tool.**
+**What if your agent could build its own tools as it works?**
 
-In your editor, *Extract Function* turns a block of code into a function you can call again. Tracefold does the same for the tool calls behind a task Claude just finished.
+Tracefold gives Claude Code a way to learn from tasks it has already solved, without retraining. The agent picks out a procedure worth keeping. With your approval, Claude Opus compiles it into a program. Tracefold checks it against the original run and adds it to the agent’s toolbox for future sessions.
 
-[Quickstart](#quickstart) · [Claude Code setup](examples/relay/README.md#use-a-project-with-an-existing-server) · [Watch the 34s demo](docs/replay.gif) · [Releases](https://github.com/moazzam-qureshi/tracefold/releases) · [MIT](LICENSE)
+[Install](#install) · [Watch the 34s demo](docs/replay.gif) · [Run it locally](#quickstart) · [How it works](#how-it-works) · [MIT](LICENSE)
 
-## “Did the latest build pass?”
+## Install
 
-The first time you ask, Claude looks up the current build, takes its ID and passes it to the status tool. Save that workflow as `current_release()` and the next session can do it in one call.
+From the root of your project, install the **Tracefold skill** for Claude Code:
+
+```sh
+npx skills add moazzam-qureshi/tracefold --skill tracefold -a claude-code -y
+```
+
+Start a new Claude Code session and ask:
+
+> /tracefold Help me set up the CLI for this project. Show me which reads you need before I grant access.
+
+The [skill](skills/tracefold/SKILL.md) teaches Claude how to set up and use the CLI. The **CLI** runs the tools, records the work you choose to save and validates new tools. You approve access and decide what leaves your machine.
+
+<details>
+<summary>Install the CLI yourself instead of asking Claude</summary>
+
+On Linux with [uv](https://docs.astral.sh/uv/), install the official wheel:
+
+```sh
+uv tool install --python 3.12 https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0a1/tracefold_local-0.1.0a1-py3-none-any.whl
+tracefold --help
+```
+
+Make sure uv’s tool directory is on your PATH. Use the linked wheel rather than similarly named packages on npm or PyPI. The skill installer needs Node.js 22.20 or newer. [Connect a trusted local server](examples/relay/README.md#use-a-project-with-an-existing-server).
+
+</details>
+
+## How it works
+
+Say you ask Claude to investigate a failed deployment. Part of that job is finding out which release is in CI and whether it passed. That same lookup comes up in release notes, incident reports and morning standups.
+
+**The first time**, Claude finds the selected build and checks its status. The project skill helps it decide whether that part of the task is worth saving.
+
+**At review**, you inspect the successful run. If you approve, Opus writes a program that takes the build ID from the first result and uses it in the second lookup. Tracefold checks the calls, arguments and answer before registering `current_release()`.
+
+**Next session**, Claude can call `current_release()` in the middle of a different task. When `b2` replaces `b1`, the tool follows the new ID. Claude makes one call and the server still gets two fresh reads.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/calls-mobile.png">
   <img src="docs/calls.png" alt="First run: current_build and build_status return r14 passed. Next session: current_release returns r15 pending.">
 </picture>
 
-The saved tool looks up the ID every time. When the build changes from `b1` to `b2`, it checks `b2`. **One call from Claude, two fresh reads from your server.**
+The agent can still use the original tools. If you ask about *last week’s* build, `current_release()` is the wrong choice.
+
+### Where does the reasoning go?
+
+Code handles the predictable parts: passing values between tools, walking lists and selecting fields. When a step needs judgment, a program can use a [TypeSafe Jev](examples/relay/README.md) decision between reads. It chooses from a fixed set of labels or defers. The agent handles the rest of the task.
 
 ## Quickstart
 
-Run the example on Linux with [uv](https://docs.astral.sh/uv/). No Claude account or API key required.
+Try the local example on Linux with [uv](https://docs.astral.sh/uv/). No Claude account or API key required.
 
 ```sh
 git clone https://github.com/moazzam-qureshi/tracefold.git
@@ -27,24 +65,20 @@ cd tracefold
 sh demo.sh
 ```
 
-The demo starts a local MCP server, switches builds between sessions, then revokes access. You'll see `r14 · passed`, then `r15 · pending`, then a blocked read. It uses a [fixed program](examples/relay/check.py) instead of calling a model. The first run downloads dependencies.
+Expect `r14 · passed`, then `r15 · pending`, then a blocked read after access is revoked. This demo uses a [fixed program](examples/relay/check.py) instead of a live model. It tests execution on fresh data, not whether an agent chooses to save or reuse the tool.
 
-## Why not just write a skill?
+## Use it in your project
 
-A skill can tell Claude which steps to take. A saved tool **executes** them. If a workflow always starts with “find the current record, then fetch its details,” you can give Claude that whole operation without writing a custom MCP server.
+The current alpha supports Claude Code and trusted local stdio MCP servers. The setup skill guides the agent through the commands below. The owner controls permissions and export approvals.
 
-For a one-off question, keep using the original tools. They'll still be there when you need them. Asking about *last week's* build, for example, shouldn't trigger `current_release()`.
+| Stage | What happens |
+| --- | --- |
+| Connect | Review the executable in `.mcp.json` before `tracefold inspect SERVER` starts it. `tracefold init --allow SERVER.READ` grants a read and installs the in-session `tracefold-judgment` skill. |
+| Solve | `tracefold launch` opens a restricted Claude Code session. Claude can propose a repeatable read-only task after it succeeds. |
+| Review | `tracefold pending` lists proposals. `tracefold review KEY` shows the exact data locally. |
+| Compile | `tracefold compile KEY` asks before sending the trace to Opus and again before validating and registering the proposed tool. |
+| Reuse | Run `tracefold launch` again. The saved tool is available alongside the originals. `tracefold revoke` stops future reads. |
 
-## Use it with your own tools
+A grant permits all valid arguments unless you [restrict it to specific records](examples/relay/README.md#limit-a-read-to-particular-records). Live compilation and optional Jev decisions can send data to external providers and incur charges.
 
-Tracefold works with trusted, local stdio MCP servers in your project's `.mcp.json`. It leaves that file alone.
-
-1. **Run a task.** Choose the read-only tools to allow, then start a restricted session with `tracefold launch`. Claude can suggest saving a workflow after it succeeds.
-2. **Review the run.** Use `tracefold pending` to find the workflow and `tracefold review KEY` to inspect the calls, inputs and results.
-3. **Compile it.** With your approval, `tracefold compile KEY` sends that example to Claude Opus. You review the proposed program. Tracefold checks it against the original calls and answer before adding the tool to your project.
-
-[Connect your first MCP server →](examples/relay/README.md#use-a-project-with-an-existing-server)
-
-**Before you connect:** This is an alpha. Allowing a tool permits all valid arguments unless you [restrict it to specific records](examples/relay/README.md#limit-a-read-to-particular-records). Run `tracefold revoke` to stop future reads. Live compilation and optional Jev decisions can send data to external providers and incur charges.
-
-[Security and privacy](SECURITY.md) · [What we've tested](docs/evidence.md) · [Run the tests](docs/evidence.md#reproducing-the-checks)
+[Setup guide](examples/relay/README.md) · [Security and privacy](SECURITY.md) · [Evidence and limitations](docs/evidence.md) · [Releases](https://github.com/moazzam-qureshi/tracefold/releases)
