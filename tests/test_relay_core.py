@@ -78,9 +78,7 @@ class Relay(unittest.TestCase):
         with self.assertRaises(ValueError):
             result(info, {"isError": True, "content": []})
 
-    @unittest.skipUnless(
-        os.environ.get("TRACEFOLD_TEST_BGE"), "requires hybrid extra and trusted local model"
-    )
+    @unittest.skipUnless(os.environ.get("TRACEFOLD_TEST_BGE"), "requires trusted local model")
     def test_hybrid(self):
         self.scoped_replay({"bge": os.environ["TRACEFOLD_TEST_BGE"]})
 

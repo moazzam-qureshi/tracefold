@@ -38,13 +38,9 @@ def scope_for(p):
 
 
 def registry(p):
-    return Store(p.state / "tools", scope_for(p), [])
+    from .library import Library
 
-
-def index_for(p):
-    from ..workflows.discovery import Hybrid, LocalBGE
-
-    return Hybrid(LocalBGE(p.grant["options"]["bge"])).bind(registry(p), scope_for(p))
+    return Library(p, Store(p.state / "tools", scope_for(p), []))
 
 
 def review(p, key):
@@ -147,16 +143,7 @@ def register(p, key, candidate):
     with exclusive(p):
         record = validate(p, review(p, key), candidate)
         p.check()
-        if "bge" in p.grant["options"]:
-            entries = registry(p).load()
-            require(
-                len(entries) < 24
-                and not any(e["tool"]["name"] == record["tool"]["name"] for e in entries)
-            )
-            index_for(p).add(record)
-            p.check()
         registry(p).add(record)
-        require(record in registry(p).load())
         os.rename(p.state / ("pending-" + key + ".json"), p.state / ("registered-" + key + ".json"))
 
 
@@ -215,7 +202,7 @@ class Session:
         self.events = []
         self.clean = True
         self.stopped = False
-        self.index = None
+        self.index = registry(p)
         self.mounted = self._search("")
         self.offered = {}
 
@@ -231,29 +218,7 @@ class Session:
     def _search(self, query):
         self.p.check()
         try:
-            entries = registry(self.p).load()
-            if entries and query and "bge" in self.p.grant["options"]:
-                if self.index is None:
-                    self.index = index_for(self.p)
-                hits = self.index.search(query)
-                return {self._plan(e).tool["name"]: e for e in hits if e in entries}
-            tokens = set(re.findall(r"\w+", query.lower().replace("_", " ")))
-
-            def score(record):
-                t = record["tool"]
-                positive = t["name"].replace("_", " ") + " " + t["description"].split("Not for:")[0]
-                return (
-                    int(t["name"] == query),
-                    len(tokens & set(re.findall(r"\w+", positive.lower()))),
-                )
-
-            chosen = {}
-            for record in sorted(reversed(entries), key=score, reverse=True):
-                if query and not any(score(record)):
-                    continue
-                if len(chosen) < 3:
-                    chosen[self._plan(record).tool["name"]] = record
-            return chosen
+            return {self._plan(e).tool["name"]: e for e in self.index.search(query)}
         except (ValueError, TypeError, KeyError, OSError, IndexError):
             return {}
 
@@ -314,7 +279,7 @@ class Session:
 
     def _use(self, entry, args):
         self.clean = False
-        require(entry in registry(self.p).load())
+        require(same(entry, self.index.get(entry["tool"]["name"])))
         plan = self._plan(entry)
         schema_args(plan.tool["parameters"], args)
 
@@ -338,6 +303,8 @@ class Session:
         try:
             self.p.check()
             require(not self.stopped and type(args) is dict)
+            if name == "search_tools":
+                self.offered = {}
             args = snapshot(args, public=True)
             if name == "pure_js" and arithmetic(self.p):
                 require(self.clean)

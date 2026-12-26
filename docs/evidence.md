@@ -25,6 +25,14 @@ In a separate experiment on [AgentDojo](https://github.com/ethz-spylab/agentdojo
 
 A single tool on the agent’s menu does not imply fewer backend reads, lower cost or a faster answer. Whether the agent recognizes a reusable task often enough to repay compilation is still open.
 
+## Tool transfer and retrieval
+
+A separate installed-wheel check used the example MCP server, two isolated home directories and a fixed candidate at the compiler boundary. The source returned `r14 / passed`. The recipient first lacked a read grant and could not import. With matching reads, declining approval after the local test left no saved tool. The approved import returned `r15 / pending` on the recipient’s data.
+
+With 25 synthetic distractors added, the tool was no longer on the startup menu. For “Did the latest deployment pass CI?”, full-text search returned no matches. Vector and hybrid search ranked `current_release` first with the managed quantized BGE model. After another data change, MCP `call_saved` returned `r16 / failed`. Revocation blocked a repeat. This is one controlled example, not a retrieval benchmark or a measured time saving.
+
+`tests/test_lance.py` covers migration, selection beyond the old 24-tool cap, import refusals, destination record policy, tampering and an optional semantic search case with a local model.
+
 ## Reproducing the checks
 
 Use Linux with Python 3.12 and `uv`. Run `sh demo.sh` first. For the source tests:
@@ -35,4 +43,4 @@ uv pip install --python .venv/bin/python .
 .venv/bin/python -B -m unittest discover -s tests -v
 ```
 
-The optional embedding test needs `.[hybrid]` and `TRACEFOLD_TEST_BGE` pointing to an existing trusted local BGE model directory. The optional arithmetic test uses `RELAY_DOCKER_TEST=1` and needs the exact local image and version in `tracefold/workflows/_pure.py`. Inspect those requirements before opting in. Neither optional path is necessary for the demo. No model or container image ships in this repository.
+The optional embedding tests need `TRACEFOLD_TEST_BGE` pointing to an existing trusted local BGE model directory. The optional arithmetic test uses `RELAY_DOCKER_TEST=1` and needs the exact local image and version in `tracefold/workflows/_pure.py`. Inspect those requirements before opting in. Neither optional path is necessary for the demo. No model or container image ships in this repository.

@@ -4,19 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tracefold-local"
-version = "0.1.0a1"
+version = "0.1.0a2"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE.md"]
-description = "Recover small read-only routines from successful tool traces"
+description = "Turn successful agent traces into searchable tools that run on fresh data"
 requires-python = ">=3.11"
-dependencies = ["jsonschema>=4.21,<5"]
+dependencies = ["jsonschema>=4.21,<5", "lancedb==0.42.1", "numpy>=2,<3", "onnxruntime>=1.20,<2", "tokenizers==0.22.2"]
 
 [project.scripts]
 tracefold = "tracefold.relay.__main__:main"
 
 [project.optional-dependencies]
-hybrid = ["lancedb==0.42.1", "numpy>=2,<3", "onnxruntime>=1.20,<2", "tokenizers==0.22.2"]
+hybrid = []
 
 [tool.setuptools]
 packages = ["tracefold", "tracefold.workflows", "tracefold.relay"]

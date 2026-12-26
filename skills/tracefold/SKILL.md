@@ -1,6 +1,6 @@
 ---
 name: tracefold
-description: Help set up and use the Tracefold CLI in Claude Code. Use for Tracefold setup, recurring read-only tasks, saving a successful run as a tool, or reusing a tool in a later session.
+description: Help set up and use the Tracefold CLI in Claude Code. Use for Tracefold setup, recurring read-only tasks, saving a successful run as a tool, searching or sharing tools, or reusing a tool in a later session.
 ---
 
 # Tracefold
@@ -13,10 +13,12 @@ Use this skill with the Tracefold CLI. The goal is to solve the user's task, the
 - Otherwise, in a normal shell-enabled session, check `command -v tracefold` and `tracefold --help` for a trusted installation. On Linux, if missing, offer to install the official CLI using uv. With the user's permission run:
 
 ```sh
-uv tool install --python 3.12 https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0a1/tracefold_local-0.1.0a1-py3-none-any.whl
+uv tool install --python 3.12 https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0a2/tracefold_local-0.1.0a2-py3-none-any.whl
 ```
 
 If uv reports that its bin directory is off PATH, explain how to put that directory on PATH for the current shell. Never install a similarly named package from a registry. Installing the skill alone does not grant access or start a server.
+
+The CLI includes the LanceDB registry. If help lacks `setup-search`, offer to upgrade to the linked wheel with `uv tool install --reinstall` and the same Python version. Ask before changing an installation. With permission, run `tracefold setup-search` once to download the pinned BGE encoder from Hugging Face (~35 MB). The default then becomes local hybrid search. Without the model, use full-text search. Never silently fetch weights or send queries to an external embedding service.
 
 ## Prepare a project
 
@@ -45,3 +47,9 @@ Guide the owner through these commands in their own terminal. Never confirm on t
 - `tracefold compile KEY` asks before sending the reviewed trace, including values, to Claude Opus. For an authorized Team account the owner must explicitly use `--subscription team`. Check identity, export permission and billing first. The owner reviews the proposed program before local validation and registration. Stop on refusal or mismatch. Never bypass these checks. Optional Jev decisions require separate, per-request owner approval with `tracefold approve-jev`.
 - After successful registration, `tracefold launch` again. Check the actual tool call on a matching request and verify it uses current data. Do not force reuse. For a near miss, use the originals.
 - `tracefold revoke` lets the owner stop future reads. It does not erase stored data or cancel in-flight calls. Keep `~/.tracefold/` private. See [security and data handling](https://github.com/moazzam-qureshi/tracefold/blob/main/SECURITY.md).
+
+## Find or transfer an approved tool
+
+- Outside the restricted session, `tracefold search 'task description'` lists candidates without running them. `--mode fts` searches keywords; `--mode vector` and `--mode hybrid` require the encoder. Check the returned mode and exclusions. A match is not permission.
+- If asked to share a read program, guide the owner through `tracefold export NAME FILE`. Have them inspect all fields for sensitive text. Never send the file, copy the registry or export a trace on their behalf. Model and JavaScript steps are not portable.
+- In a trusted destination with compatible, independently granted reads, the owner runs `tracefold import FILE --inputs LOCAL.json` with local arguments (`{}` for a no-input tool). They must inspect the origin, bindings and data flow before allowing real local reads, then verify the result before registration. Never approve for them or expand permissions to make an import pass. Use `search_tools` in the relay after approval.

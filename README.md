@@ -1,10 +1,12 @@
 ![Tracefold — A JIT compiler for AI agents](docs/tracefold.png)
 
-**What if your agent could build its own tools as it works?**
+**Your agent solved it once. Why make it figure out the same steps tomorrow?**
 
-Tracefold gives Claude Code a way to learn from tasks it has already solved, without retraining. The agent picks out a procedure worth keeping. With your approval, Claude Opus compiles it into a program. Tracefold checks it against the original run and adds it to the agent’s toolbox for future sessions.
+Tracefold is a JIT compiler for AI agents. It turns successful execution traces into **searchable tools**. The next time a task comes up, Claude Code can find the tool and run it on fresh data instead of working out which calls to make, in what order, and how to connect their results.
 
-[Install](#install) · [Watch the 34s demo](docs/replay.gif) · [Run it locally](#quickstart) · [How it works](#how-it-works) · [MIT](LICENSE)
+You can also give the tool to another project. It learns the procedure without needing your original conversation, your credentials or your access to the data.
+
+[Install](#install) · [Watch the 34s demo](docs/replay.gif) · [Run it locally](#quickstart) · [How it works](#how-it-works) · [Search and share](#search-and-share) · [MIT](LICENSE)
 
 ## Install
 
@@ -26,8 +28,9 @@ The [skill](skills/tracefold/SKILL.md) teaches Claude how to set up and use the 
 On Linux with [uv](https://docs.astral.sh/uv/), install the official wheel:
 
 ```sh
-uv tool install --python 3.12 https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0a1/tracefold_local-0.1.0a1-py3-none-any.whl
+uv tool install --python 3.12 https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0a2/tracefold_local-0.1.0a2-py3-none-any.whl
 tracefold --help
+tracefold setup-search  # One-time BGE download (~35 MB) for local hybrid search
 ```
 
 Make sure uv’s tool directory is on your PATH. Use the linked wheel rather than similarly named packages on npm or PyPI. The skill installer needs Node.js 22.20 or newer. [Connect a trusted local server](examples/relay/README.md#use-a-project-with-an-existing-server).
@@ -55,6 +58,32 @@ The agent can still use the original tools. If you ask about *last week’s* bui
 
 Code handles the predictable parts: passing values between tools, walking lists and selecting fields. When a step needs judgment, a program can use a [TypeSafe Jev](examples/relay/README.md) decision between reads. It chooses from a fixed set of labels or defers. The agent handles the rest of the task.
 
+## Search and share
+
+Tracefold stores approved programs and their descriptions in a local **LanceDB** registry. Claude sees three recent tools at startup. It can search the rest with `search_tools` and run a match with `call_saved`.
+
+`tracefold setup-search` downloads and verifies [BGE-small-en-v1.5](https://huggingface.co/Xenova/bge-small-en-v1.5) once. Search then combines keywords and meaning locally. Skip the download and you still get full-text search. You can try either from the project directory:
+
+```sh
+tracefold search 'selected build' --mode fts
+tracefold search 'Did the latest deployment pass CI?' --mode vector
+tracefold search 'Did the latest deployment pass CI?' --mode hybrid
+```
+
+**Take the procedure to another project.** Say a teammate wants the same release check against their CI server. Once `current_release` is registered, review and export it:
+
+```sh
+tracefold export current_release release.json
+```
+
+Give them just that file. In their own initialized project, with matching read names and schemas, they supply local inputs (`{}` for this tool) and run:
+
+```sh
+tracefold import release.json --inputs inputs.json
+```
+
+The recipient reviews the program, approves a test on their own data and checks the result before saving it. The file contains the program, descriptions, bindings and schema fingerprints. Review the text for private details. No trace, prior result or grant is attached. Only read programs travel in this alpha, not JavaScript or model decisions.
+
 ## Quickstart
 
 Try the local example on Linux with [uv](https://docs.astral.sh/uv/). No Claude account or API key required.
@@ -77,7 +106,7 @@ The current alpha supports Claude Code and trusted local stdio MCP servers. The 
 | Solve | `tracefold launch` opens a restricted Claude Code session. Claude can propose a repeatable read-only task after it succeeds. |
 | Review | `tracefold pending` lists proposals. `tracefold review KEY` shows the exact data locally. |
 | Compile | `tracefold compile KEY` asks before sending the trace to Opus and again before validating and registering the proposed tool. |
-| Reuse | Run `tracefold launch` again. The saved tool is available alongside the originals. `tracefold revoke` stops future reads. |
+| Reuse | Run `tracefold launch` again. Search the registry or call a recent tool directly. `tracefold revoke` stops future reads. |
 
 A grant permits all valid arguments unless you [restrict it to specific records](examples/relay/README.md#limit-a-read-to-particular-records). Live compilation and optional Jev decisions can send data to external providers and incur charges.
 

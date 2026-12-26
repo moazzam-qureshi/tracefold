@@ -15,14 +15,15 @@ from .engine import register, review
 
 def arguments():
     parser = argparse.ArgumentParser(
-        prog="tracefold", description="Local, opt-in MCP workflow relay for Claude Code."
+        prog="tracefold", description="Find and run tools compiled from successful agent traces."
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser(
         "inspect", help="Start only named trusted local servers and list their tools"
     ).add_argument("servers", nargs="+")
     init = sub.add_parser(
-        "init", help="Grant trusted read-only tools; without a records policy ALL valid arguments are allowed"
+        "init",
+        help="Grant trusted read-only tools; without a records policy ALL valid arguments are allowed",
     )
     init.add_argument("--allow", action="append", required=True, metavar="SERVER.TOOL")
     init.add_argument(
@@ -31,10 +32,28 @@ def arguments():
         default=[],
         help="Explicitly trust a listed read when readOnlyHint is missing",
     )
-    init.add_argument("--options", type=Path, help="Optional records, numerical, choice or search grants")
+    init.add_argument(
+        "--options", type=Path, help="Optional records, numerical, choice or search grants"
+    )
     sub.add_parser("serve").add_argument("--project", required=True, type=Path)
     for cmd in ["pending", "launch", "revoke", "approve-jev"]:
         sub.add_parser(cmd)
+    sub.add_parser(
+        "setup-search", help="Download and verify the local BGE encoder from Hugging Face (~35 MB)"
+    )
+    search = sub.add_parser(
+        "search", help="Look up approved tools in this project without executing them"
+    )
+    search.add_argument("query")
+    search.add_argument("--mode", choices=("auto", "fts", "vector", "hybrid"), default="auto")
+    export = sub.add_parser("export", help="Review and write one portable read program")
+    export.add_argument("name")
+    export.add_argument("file", type=Path)
+    load = sub.add_parser(
+        "import", help="Review, run on local data and approve a portable read program"
+    )
+    load.add_argument("file", type=Path)
+    load.add_argument("--inputs", required=True, type=Path, help="Local JSON argument object")
     sub.add_parser("review").add_argument("key")
     comp = sub.add_parser(
         "compile",
@@ -81,11 +100,17 @@ def dispatch(args):
                     ]
                 )
         return
+    if args.cmd == "setup-search":
+        from .models import setup
+
+        show({"encoder": str(setup()), "search": "hybrid on next query"})
+        return
     p = Project(folder)
     if args.cmd == "init":
         opts = parse(raw(args.options, False)) if args.options else {}
         require(
-            not set(opts) - {"numeric", "choice", "bge", "records"} and set(args.unmarked) <= set(args.allow)
+            not set(opts) - {"numeric", "choice", "bge", "records"}
+            and set(args.unmarked) <= set(args.allow)
         )
         opts["unmarked"] = args.unmarked
         servers = binding(folder, args.allow)
@@ -108,6 +133,50 @@ def dispatch(args):
 
             info["jev_key_path"] = str(choice_dir(p) / "jev.key")
         show(info)
+    elif args.cmd == "search":
+        from .engine import declaration, registry
+        from .models import managed
+
+        p.check()
+        require(bool(args.query.strip()))
+        mode = args.mode
+        if mode != "fts":
+            available = p.grant["options"].get("bge") or managed()
+            if mode == "auto":
+                mode = "hybrid" if available else "fts"
+            elif not available:
+                print("Run tracefold setup-search first.", file=sys.stderr)
+                raise ValueError("Missing encoder")
+        show(
+            {"mode": mode, "tools": [declaration(r) for r in registry(p).search(args.query, mode)]}
+        )
+    elif args.cmd == "export":
+        from .transfer import export_tool
+
+        pkg = export_tool(p, args.name)
+        show(pkg)
+        confirm("Review all text and identifiers for sensitive values. Write this exact file?")
+        p.check()
+        with args.file.open("xb") as f:
+            f.write(json.dumps(pkg, indent=2, ensure_ascii=True).encode())
+        print("Exported. Share only with a trusted recipient.")
+    elif args.cmd == "import":
+        from .catalog import Sources
+        from .transfer import import_tool, inspect_tool
+
+        pkg = parse(raw(args.file, False))
+        inputs = parse(raw(args.inputs, False))
+        inspect_tool(p, pkg, inputs)
+        show({"untrusted_package": pkg, "local_inputs": inputs})
+        confirm("Verify the source and data flow. Run these reads on this project now?")
+
+        def approve_result(answer):
+            show({"local_result": answer})
+            confirm("Is this the expected result? Approve this tool for this project?")
+
+        with connect(folder, p.grant["servers"], p.check) as clients:
+            import_tool(p, pkg, inputs, Sources(p, clients).read, approve_result)
+        print("Registered locally. Start a new session or use search_tools.")
     elif args.cmd == "revoke":
         require(p.grant is not None)
         os.rename(p.path, p.state / ("revoked-" + os.urandom(16).hex()))
