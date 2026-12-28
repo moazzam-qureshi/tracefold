@@ -27,7 +27,7 @@ In the [recording](recording.json), look at `first.turns`, then `tool.program`, 
 From the repository root on Linux with `uv`:
 
 ```sh
-sh demo.sh
+sh demo.sh decline
 sh demo.sh --json
 python3 examples/decline/test_demo.py
 ```

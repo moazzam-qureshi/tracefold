@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tracefold-local"
-version = "0.1.0a3.dev0"
+version = "0.1.0"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE.md"]
-description = "Turn successful agent traces into searchable tools that run on fresh data"
+description = "Turn Codex and Claude Code traces into searchable tools your agents can run on fresh data"
 requires-python = ">=3.11"
 dependencies = ["jsonschema>=4.21,<5", "lancedb==0.42.1", "numpy>=2,<3", "onnxruntime>=1.20,<2", "tokenizers==0.22.2"]
 

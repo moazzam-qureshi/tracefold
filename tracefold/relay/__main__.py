@@ -35,7 +35,12 @@ def arguments():
     init.add_argument(
         "--options", type=Path, help="Optional records, numerical, choice or search grants"
     )
-    sub.add_parser("serve").add_argument("--project", required=True, type=Path)
+    server = sub.add_parser("serve")
+    server.add_argument("--project", required=True, type=Path)
+    server.add_argument("--menu", help=argparse.SUPPRESS)
+    server.add_argument("--grant-scope", help=argparse.SUPPRESS)
+    codex = sub.add_parser("codex", help="Ask Codex one question using granted MCP tools")
+    codex.add_argument("--jev", action="store_true", help="Review and rank tools with TypeSafe Jev")
     for cmd in ["pending", "launch", "revoke", "approve-jev"]:
         sub.add_parser(cmd)
     sub.add_parser(
@@ -57,9 +62,10 @@ def arguments():
     sub.add_parser("review").add_argument("key")
     comp = sub.add_parser(
         "compile",
-        help="Review, compile with Opus, validate against local observations and approve registration",
+        help="Review, compile with Opus or Codex, validate and approve registration",
     )
     comp.add_argument("key")
+    comp.add_argument("--provider", choices=("claude", "codex"), default="claude")
     comp.add_argument(
         "--subscription",
         choices=("personal", "team"),
@@ -188,7 +194,12 @@ def dispatch(args):
         from .bridge import serve
 
         require(folder == args.project.resolve(strict=True))
-        serve(p)
+        serve(p, args.menu, args.grant_scope)
+    elif args.cmd == "codex":
+        from .codex import launch
+
+        p.check()
+        launch(p, use_jev=args.jev)
     elif args.cmd == "launch":
         p.check()
         claude = shutil.which("claude")
@@ -234,10 +245,13 @@ def dispatch(args):
     elif args.cmd == "compile":
         from .teacher import TeacherError, compile_tool
 
+        if args.provider == "codex":
+            require(args.subscription == "personal")
+        provider = "Codex" if args.provider == "codex" else "Claude Opus"
         packet = review(p, args.key)
         show(packet)
         confirm(
-            "Verify successful source operation. Send this exact trace (including values) to Claude Opus?"
+            f"Verify successful source operation. Send this exact trace (including values) to {provider}?"
         )
         require(packet == review(p, args.key))
 
@@ -251,11 +265,16 @@ def dispatch(args):
             return True
 
         try:
-            candidate = compile_tool(
-                packet,
-                claude=args.claude,
-                team_consent=confirm_team if args.subscription == "team" else None,
-            )
+            if args.provider == "codex":
+                from .codex import propose
+
+                candidate = propose(packet)
+            else:
+                candidate = compile_tool(
+                    packet,
+                    claude=args.claude,
+                    team_consent=confirm_team if args.subscription == "team" else None,
+                )
         except TeacherError as exc:
             if str(exc) == "auth":
                 print(
@@ -272,7 +291,7 @@ def dispatch(args):
             "Check scope, exclusions, data flow and any arithmetic. Validate locally and register this exact tool?"
         )
         register(p, args.key, candidate)
-        print("Registered. Start another session with tracefold launch.")
+        print("Registered. Start another session with tracefold codex or tracefold launch.")
 
 
 def main():

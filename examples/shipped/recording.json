@@ -1,0 +1,136 @@
+{
+  "capture": [
+    {
+      "read": "web__pypi_latest",
+      "args": {
+        "package": "uv"
+      },
+      "result": {
+        "version": "0.14.0",
+        "uploaded": "2026-12-17T22:56:35.296922Z"
+      }
+    },
+    {
+      "read": "web__pull_request",
+      "args": {
+        "repo": "astral-sh/uv",
+        "number": "24005"
+      },
+      "result": {
+        "merged": true,
+        "merge_sha": "dbf288d05b5632ef5847edd014f97205df5b6309",
+        "title": "Check for `RECORD` before reusing an unpacked wheel archive",
+        "merged_at": "2026-12-17T19:04:08Z"
+      }
+    },
+    {
+      "read": "web__tag_commit",
+      "args": {
+        "repo": "astral-sh/uv",
+        "tag": "0.14.0"
+      },
+      "result": {
+        "sha": "5fa93ac02c84eea0a6dd6eb672562b94d79a75a6"
+      }
+    },
+    {
+      "read": "web__compare",
+      "args": {
+        "repo": "astral-sh/uv",
+        "base": "dbf288d05b5632ef5847edd014f97205df5b6309",
+        "head": "5fa93ac02c84eea0a6dd6eb672562b94d79a75a6"
+      },
+      "result": {
+        "status": "ahead",
+        "ahead_by": 17,
+        "behind_by": 0
+      }
+    }
+  ],
+  "finish": {
+    "decision": "nominate",
+    "task": "Compare a merged GitHub PR merge commit (base) with the numeric tag commit for the latest stable non-yanked PyPI package version (head), returning version, both SHAs, comparison status and ahead/behind counts.",
+    "inputs": {
+      "repo": "astral-sh/uv",
+      "number": "24005",
+      "package": "uv"
+    },
+    "answer": {
+      "version": "0.14.0",
+      "merge_sha": "dbf288d05b5632ef5847edd014f97205df5b6309",
+      "release_sha": "5fa93ac02c84eea0a6dd6eb672562b94d79a75a6",
+      "status": "ahead",
+      "ahead_by": 17,
+      "behind_by": 0
+    }
+  },
+  "reuse": {
+    "read": "compare_merged_pr_to_latest_pypi_release",
+    "args": {
+      "repo": "astral-sh/uv",
+      "number": "24198",
+      "package": "uv"
+    },
+    "result": {
+      "version": "0.14.0",
+      "merge_sha": "785927d651811c3a33d844acb392734cd533593a",
+      "release_sha": "5fa93ac02c84eea0a6dd6eb672562b94d79a75a6",
+      "status": "behind",
+      "ahead_by": 0,
+      "behind_by": 98
+    }
+  },
+  "inside": [
+    {
+      "read": "web__pypi_latest",
+      "args": {
+        "package": "uv"
+      },
+      "result": {
+        "version": "0.14.0",
+        "uploaded": "2026-12-17T22:56:35.296922Z"
+      }
+    },
+    {
+      "read": "web__pull_request",
+      "args": {
+        "repo": "astral-sh/uv",
+        "number": "24198"
+      },
+      "result": {
+        "merged": true,
+        "merge_sha": "785927d651811c3a33d844acb392734cd533593a",
+        "title": "Remove hardlinked wheel files from the cache in `uv cache prune --ci`",
+        "merged_at": "2026-12-22T19:48:03Z"
+      }
+    },
+    {
+      "read": "web__tag_commit",
+      "args": {
+        "repo": "astral-sh/uv",
+        "tag": "0.14.0"
+      },
+      "result": {
+        "sha": "5fa93ac02c84eea0a6dd6eb672562b94d79a75a6"
+      }
+    },
+    {
+      "read": "web__compare",
+      "args": {
+        "repo": "astral-sh/uv",
+        "base": "785927d651811c3a33d844acb392734cd533593a",
+        "head": "5fa93ac02c84eea0a6dd6eb672562b94d79a75a6"
+      },
+      "result": {
+        "status": "behind",
+        "ahead_by": 0,
+        "behind_by": 98
+      }
+    }
+  ],
+  "recorded_seconds": {
+    "baseline": 28.59303729981184,
+    "reuse": 19.182547276839614,
+    "compiler": 10.046215390786529
+  }
+}

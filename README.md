@@ -1,20 +1,35 @@
 ![Tracefold — A JIT compiler for AI agents](docs/tracefold.png)
 
-**Turn successful agent traces into searchable tools your agents can run again.**
+**Turn successful Codex and Claude Code traces into searchable tools your agents can run on fresh data.**
 
-> Why was order ORD-482 declined? What should the customer do?
+Let a large model work out the steps once. A smaller model can then call the same tool without having to figure out which API to query next or how to wire the results together.
 
-The first time, your agent needs the payment ID to find the latest attempt, the attempt ID to get the bank code, and the code to look up the fix. Each result goes back to the model before it can pick the next call.
+[Run the demo](#run-the-demo) · [Install](#install) · [Codex](docs/codex.md) · [Claude Code](examples/relay/) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-Tracefold turns that trace into **`explain_decline(order)`**. Next time, the agent can choose one tool. The tool still reads all four records. It just doesn't need a model between them.
+## The PR merged. Did it ship?
 
-<img src="docs/agent-replay.gif" width="900" alt="An agent makes four dependent calls. Their arguments become references in one workflow. The same agent picks it in a fresh session and answers in 15.02 seconds instead of 37.36.">
+Two cache fixes in `astral-sh/uv` had merged. Only one merge commit was in the history of the release on PyPI.
 
-**37.36s → 15.02s** in this local replay. Same answer, five model turns down to two. Building and checking the workflow took 6.26s once. When the customer tried again, the same tool returned a different answer.
+[![Codex checks a uv PR against the release tag. A new session calls the saved tool on a different PR and gets the opposite answer.](docs/did-it-ship.gif)](https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0/did-it-ship.mp4)
 
-[Watch the MP4](https://raw.githubusercontent.com/moazzam-qureshi/tracefold/main/docs/agent-replay.mp4) · [Run the demo](#quickstart) · [See the measurements](examples/decline/) · [Install](#install) · [How it works](#how-it-works) · [Search and share](#search-and-share) · [MIT](LICENSE)
+For [#24005](https://github.com/astral-sh/uv/pull/24005), Codex looked up the published version on PyPI, fetched the PR's merge commit, resolved the release tag and compared the two commits on GitHub. **Yes.** The `0.14.0` tag was 17 commits ahead of the merge.
 
-## Quickstart
+Codex nominated those calls. A separate Codex session proposed a program that takes a repo, package and PR number. Tracefold checked its calls, arguments and result against the trace before registering it locally.
+
+For [#24198](https://github.com/astral-sh/uv/pull/24198), a fresh Codex session chose that tool without being told its name. **No.** This time the tag was 98 commits behind the merge.
+
+| Same question about #24198 | Source or saved tool calls by Codex | Public API reads | CLI start to answer |
+| --- | ---: | ---: | ---: |
+| From scratch | 4 | 4 | 28.59 s |
+| With the saved tool | 1 | 4 | 19.18 s |
+
+Tracefold ran all four reads again. It skipped the model round trips between them. The counts exclude relay controls like search and finish.
+
+[Watch the MP4](https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0/did-it-ship.mp4) · [Inspect the recording and program](examples/shipped/)
+
+One recorded pair, not a speed guarantee. Compilation took 10.05 s separately. Neither run includes setup, compilation or review. The video visualizes real calls at recording time. The check establishes Git ancestry, not whether a patch was backported, reverted or present in a binary.
+
+## Run the demo
 
 On Linux with [uv](https://docs.astral.sh/uv/):
 
@@ -24,93 +39,67 @@ cd tracefold
 sh demo.sh
 ```
 
-This reruns the tools on synthetic records, using [recorded model decisions and times](examples/decline/recording.json). No API key needed. [Use a local model](examples/decline/#run-live) to measure it yourself. This example used Qwen3 1.7B on CPU without prompt caching, with a constrained local compiler in place of Opus. It’s one task, not a general speed estimate.
+The demo uses recorded Codex decisions and public responses. You don't need a model login or API key. Dependency installation may need network access. The demo doesn't grant access to your project.
+
+For a [local Qwen example](examples/decline/), run `sh demo.sh decline`. For the [MCP SDK and revocation check](examples/relay/), run `sh demo.sh ci`.
 
 ## Install
 
-From the root of your project, install the **Tracefold skill** for Claude Code:
+Install the CLI on Linux. Use the [GitHub release](https://github.com/moazzam-qureshi/tracefold/releases/tag/v0.1.0), not similarly named packages on npm or PyPI.
 
 ```sh
+uv tool install --python 3.12 https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0/tracefold_local-0.1.0-py3-none-any.whl
+tracefold --help
+```
+
+The [skill](skills/tracefold/SKILL.md) teaches your agent how to use the CLI. Run the command for your client in your project root (Node.js 22.20+):
+
+```sh
+npx skills add moazzam-qureshi/tracefold --skill tracefold -a codex -y
+# Or for Claude Code:
 npx skills add moazzam-qureshi/tracefold --skill tracefold -a claude-code -y
 ```
 
-Start a new Claude Code session and ask:
+Start a new session and ask: *Use the tracefold skill to help me connect this project's MCP server. Show me which reads you need before I grant access.*
 
-> /tracefold Help me set up the CLI for this project. Show me which reads you need before I grant access.
+## Save your first tool
 
-The [skill](skills/tracefold/SKILL.md) teaches Claude how to set up and use the CLI. The **CLI** runs the tools, records the work you choose to save and validates new tools. You approve access and decide what leaves your machine.
+1. Review the [local stdio server](examples/relay/README.md#use-a-project-with-an-existing-server) in `.mcp.json`. `tracefold inspect SERVER` starts that executable. Grant only trusted reads with `tracefold init --allow SERVER.READ`, repeating `--allow` as needed. This permits **all valid arguments** unless you [restrict records](examples/relay/README.md#limit-a-read-to-particular-records).
+2. Run `tracefold codex` for one task with your signed-in Codex CLI, or `tracefold launch` for Claude Code. The agent can nominate a successful procedure worth repeating. Tracefold only sees calls through its relay.
+3. Run `tracefold pending`, then `tracefold review KEY`. Inspect the values before sending them to any provider.
+4. Run `tracefold compile KEY --provider codex` or `tracefold compile KEY` for Claude Opus. You review the proposed tool before Tracefold validates and registers it. A match on one trace doesn't prove correctness for all inputs.
+5. Start a fresh session. Give it a different input and check which tool it chose. `tracefold revoke` stops future reads.
 
-<details>
-<summary>Install the CLI yourself instead of asking Claude</summary>
+## Find the right tool
 
-On Linux with [uv](https://docs.astral.sh/uv/), install the official wheel:
-
-```sh
-uv tool install --python 3.12 https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0a2/tracefold_local-0.1.0a2-py3-none-any.whl
-tracefold --help
-tracefold setup-search  # One-time BGE download (~35 MB) for local hybrid search
-```
-
-Make sure uv’s tool directory is on your PATH. Use the linked wheel rather than similarly named packages on npm or PyPI. The skill installer needs Node.js 22.20 or newer. [Connect a trusted local server](examples/relay/README.md#use-a-project-with-an-existing-server).
-
-</details>
-
-## How it works
-
-1. **Solve the problem.** Your agent calls the tools you granted it. The skill helps it decide whether the successful work is worth saving.
-2. **Compile the useful part.** You review the nominated trace. In the Claude Code flow, approved traces go to Opus to propose a workflow. For instance, `bank_code("ATT-03")` becomes `bank_code(step2.attempt)`. Tracefold checks the calls, arguments and final answer against the trace before saving the tool.
-3. **Use it when it fits.** Your agents can find the workflow and call it with a new order ID. They can still use the original tools. If you ask for just the payment ID, there's no reason to read the bank response.
-
-### Where does the reasoning go?
-
-Code handles the predictable parts: passing values between tools, walking lists and selecting fields. When a step needs judgment, a program can use a [TypeSafe Jev](examples/relay/README.md) decision between reads. It chooses from a fixed set of labels or defers. The agent handles the rest of the task.
-
-## Search and share
-
-Tracefold stores approved programs and their descriptions in a local **LanceDB** registry. Claude sees three recent tools at startup. It can search the rest with `search_tools` and run a match with `call_saved`.
-
-`tracefold setup-search` downloads and verifies [BGE-small-en-v1.5](https://huggingface.co/Xenova/bge-small-en-v1.5) once. Search then combines keywords and meaning locally. Skip the download and you still get full-text search. You can try either from the project directory:
+Tracefold stores approved tools in a local LanceDB registry. By default the relay offers granted reads and up to three recent saved tools. Your agents can search for others with `search_tools` and run a match with `call_saved`.
 
 ```sh
-tracefold search 'declined order' --mode fts
-tracefold search 'Why did checkout fail?' --mode vector
-tracefold search 'Why did the bank decline my payment?' --mode hybrid
+tracefold search 'merged PR' --mode fts
+tracefold setup-search  # One-time download of the pinned BGE encoder (~35 MB)
+tracefold search 'Which fixes made it into the release?' --mode hybrid
 ```
 
-**Take the procedure to another project.** In a persistent project with `explain_decline` registered, review and export it:
+Full-text search works without the encoder. With it, vector and hybrid search run locally.
+
+**Optional:** `tracefold codex --jev` narrows the initial menu for one task. Tracefold shortlists up to seven candidates locally, including up to three saved tools. You review the task and tool summaries before a single TypeSafe Jev scoring request. Search can recover omitted reads. The ranking changes visibility, never permissions. See [Codex setup and data flow](docs/codex.md). Live providers may charge for use.
+
+## Build on what your agents already know
+
+A new task can combine saved tools with other approved reads. When the relay offers `finish` → `compose`, the agent can propose the combination for review. Tracefold checks dependencies under the same grant on every run. Compositions allow up to four tool levels and 32 underlying reads. They don't support loops, JavaScript, model decisions or export.
+
+To transfer a standalone read program, export it from a persistent project where you registered it:
 
 ```sh
-tracefold export explain_decline decline.json
+tracefold export compare_merged_pr_to_latest_pypi_release check.json
 ```
 
-Give your teammate just that file. In their own initialized project with matching reads, they supply an order ID in `inputs.json` (for example `{"order":"ORD-482"}`) and run:
+Review the file for sensitive text before sharing. It carries the program and schema fingerprints, not your grant, trace or prior result. In a project with compatible, independently granted reads, the recipient supplies an `inputs.json` such as `{"repo":"astral-sh/uv","package":"uv","number":"24198"}` and runs:
 
 ```sh
-tracefold import decline.json --inputs inputs.json
+tracefold import check.json --inputs inputs.json
 ```
 
-The recipient reviews the program, approves a test on their own data and checks the result before saving it. The file contains the program, descriptions, bindings and schema fingerprints. Review the text for private details. No trace, prior result or grant is attached. Only read programs travel in this alpha, not JavaScript or model decisions.
+They review the program before running real reads and check the result before saving it. JavaScript and model decisions stay local to the originating project.
 
-## Let your agents build on saved tools
-
-Who’s on call for an incident? One saved tool maps the incident to its owning squad. Another checks the squad’s rotation. Once your agent uses both successfully, it can propose a single `incident_primary(incident)` tool. The next agent can choose it without knowing how your team organizes its rosters.
-
-On relays that offer `finish` → `compose`, review and compile the proposal as usual. The trace shows each saved call and its result, not its internal steps. Tracefold checks the original approvals and reads current records every time. The tool itself makes no model calls.
-
-This is available **from source on main**, not in the v0.1.0a2 download. In a separate environment, run `uv tool install .` from this checkout. Compositions stay within one grant. They support straight-line reads up to four tool levels and 32 underlying reads, without loops, JavaScript, model decisions or exporting the composition.
-
-## Use it in your project
-
-The current alpha supports Claude Code and trusted local stdio MCP servers. The setup skill guides the agent through the commands below. The owner controls permissions and export approvals.
-
-| Stage | What happens |
-| --- | --- |
-| Connect | Review the executable in `.mcp.json` before `tracefold inspect SERVER` starts it. `tracefold init --allow SERVER.READ` grants a read and installs the in-session `tracefold-judgment` skill. |
-| Solve | `tracefold launch` opens a restricted Claude Code session. Claude can propose a repeatable read-only task after it succeeds. |
-| Review | `tracefold pending` lists proposals. `tracefold review KEY` shows the exact data locally. |
-| Compile | `tracefold compile KEY` asks before sending the trace to Opus and again before validating and registering the proposed tool. |
-| Reuse | Run `tracefold launch` again. Search the registry or call a recent tool directly. `tracefold revoke` stops future reads. |
-
-A grant permits all valid arguments unless you [restrict it to specific records](examples/relay/README.md#limit-a-read-to-particular-records). Live compilation and optional Jev decisions can send data to external providers and incur charges.
-
-[Setup guide](examples/relay/README.md) · [Security and privacy](SECURITY.md) · [Evidence and limitations](docs/evidence.md) · [Releases](https://github.com/moazzam-qureshi/tracefold/releases)
+[Security and privacy](SECURITY.md) · [Evidence and limitations](docs/evidence.md) · [Releases](https://github.com/moazzam-qureshi/tracefold/releases)

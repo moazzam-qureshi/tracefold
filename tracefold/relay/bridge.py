@@ -47,7 +47,7 @@ def wire(session):
                 dict(
                     protocolVersion=v if v in VERSIONS else VERSIONS[0],
                     capabilities={"tools": {}},
-                    serverInfo={"name": "tracefold", "version": "0.1.0a3.dev0"},
+                    serverInfo={"name": "tracefold", "version": "0.1.0"},
                     instructions="Use tracefold-judgment before tasks. Saved tools are optional. Close each task with finish; skip anything sensitive or already covered. Use compose only for new repeatable combinations of saved and further reads.",
                 ),
             )
@@ -78,8 +78,20 @@ def wire(session):
             send(rid, error=-32601)
 
 
-def serve(project):
+def serve(project, menu=None, grant_scope=None):
+    from ..workflows._store import digest
+
     project.check()
+    # The client may have been authorized before revocation and re-initialization.
+    if grant_scope is not None:
+        require(grant_scope == digest(project.grant))
+    if menu is not None:
+        require(parse(menu)["scope"] == digest(project.grant))
     with connect(project.folder, project.grant["servers"], project.check) as clients:
         sources = Sources(project, clients)
-        wire(Session(project, sources.read))
+        if menu is None:
+            wire(Session(project, sources.read))
+        else:
+            from .relevance import Filtered
+
+            wire(Filtered(project, sources.read, menu))

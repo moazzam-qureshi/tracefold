@@ -2,6 +2,8 @@ include LICENSE NOTICE.md SECURITY.md demo.sh
 recursive-include examples/relay *.py *.md *.json
 recursive-include examples/decline *.py *.md *.json
 include docs/agent-replay.mp4 docs/agent-replay.gif docs/evidence.md docs/replay.gif docs/tracefold.png docs/calls.png docs/calls-mobile.png
+recursive-include examples/shipped *.py *.md *.json
+include docs/did-it-ship.mp4 docs/did-it-ship.gif docs/codex.md
 include skills/tracefold/SKILL.md
 recursive-include tests *.py
 global-exclude *.pyc

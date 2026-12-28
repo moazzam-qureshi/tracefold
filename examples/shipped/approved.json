@@ -1,0 +1,76 @@
+{
+  "name": "compare_merged_pr_to_latest_pypi_release",
+  "description": "Use only: read-only comparison of a merged GitHub PR by repo and number against a package's latest stable non-yanked PyPI numeric tag. Returns: version, merge and release SHAs, status and ahead/behind counts for one comparison. Not for: unmerged PRs, prereleases or prefixed tags.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "repo": {
+        "type": "string",
+        "description": "GitHub owner/repository."
+      },
+      "number": {
+        "type": "string",
+        "description": "Decimal number of an already merged pull request."
+      },
+      "package": {
+        "type": "string",
+        "description": "PyPI package name whose numeric version matches the GitHub release tag."
+      }
+    },
+    "required": [
+      "repo",
+      "number",
+      "package"
+    ],
+    "additionalProperties": false
+  },
+  "program": [
+    [
+      "read",
+      "release",
+      "web__pypi_latest",
+      {
+        "package": "args.package"
+      }
+    ],
+    [
+      "read",
+      "pull",
+      "web__pull_request",
+      {
+        "number": "args.number",
+        "repo": "args.repo"
+      }
+    ],
+    [
+      "read",
+      "tag",
+      "web__tag_commit",
+      {
+        "repo": "args.repo",
+        "tag": "release.version"
+      }
+    ],
+    [
+      "read",
+      "comparison",
+      "web__compare",
+      {
+        "base": "pull.merge_sha",
+        "head": "tag.sha",
+        "repo": "args.repo"
+      }
+    ],
+    [
+      "return",
+      {
+        "version": "release.version",
+        "merge_sha": "pull.merge_sha",
+        "release_sha": "tag.sha",
+        "status": "comparison.status",
+        "ahead_by": "comparison.ahead_by",
+        "behind_by": "comparison.behind_by"
+      }
+    ]
+  ]
+}
