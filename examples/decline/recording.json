@@ -1,0 +1,674 @@
+{
+  "first": {
+    "menu": [
+      "shop__payment_for_order",
+      "shop__latest_attempt",
+      "shop__bank_code",
+      "shop__explain_code",
+      "search_tools",
+      "call_saved"
+    ],
+    "prompt": "Why was order ORD-482 declined? What should the customer do? Return only JSON with reason and fix, exactly as recorded.",
+    "turns": [
+      {
+        "model_end": 6.611767338588834,
+        "usage": {
+          "completion_tokens": 27,
+          "prompt_tokens": 680,
+          "total_tokens": 707,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "name": "shop__payment_for_order",
+        "args": {
+          "order": "ORD-482"
+        },
+        "id": "pfyQVLk6m471gp5rxDs8cbdDOcxj7o2x",
+        "result": {
+          "payment": "PAY-71"
+        },
+        "end": 6.621366377919912
+      },
+      {
+        "model_end": 13.605937223881483,
+        "usage": {
+          "completion_tokens": 25,
+          "prompt_tokens": 728,
+          "total_tokens": 753,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "name": "shop__latest_attempt",
+        "args": {
+          "payment": "PAY-71"
+        },
+        "id": "ONA5J3FICBuot0nXdcBrp4YPX85YndKz",
+        "result": {
+          "attempt": "ATT-03"
+        },
+        "end": 13.619828544557095
+      },
+      {
+        "model_end": 20.95102628134191,
+        "usage": {
+          "completion_tokens": 25,
+          "prompt_tokens": 774,
+          "total_tokens": 799,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "name": "shop__bank_code",
+        "args": {
+          "attempt": "ATT-03"
+        },
+        "id": "szSUUjqnIeilhC63swrFz9adkeXl7nVx",
+        "result": {
+          "code": "D54"
+        },
+        "end": 20.959124073386192
+      },
+      {
+        "model_end": 28.83573492988944,
+        "usage": {
+          "completion_tokens": 24,
+          "prompt_tokens": 819,
+          "total_tokens": 843,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "name": "shop__explain_code",
+        "args": {
+          "code": "D54"
+        },
+        "id": "tEyd78KpWGhcziyhhWgSO8Ph743w8VzR",
+        "result": {
+          "reason": "Card expired",
+          "fix": "Use a new card"
+        },
+        "end": 28.84672329761088
+      },
+      {
+        "model_end": 36.532387513667345,
+        "usage": {
+          "completion_tokens": 17,
+          "prompt_tokens": 871,
+          "total_tokens": 888,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "answer": {
+          "reason": "Card expired",
+          "fix": "Use a new card"
+        }
+      }
+    ],
+    "answer": {
+      "reason": "Card expired",
+      "fix": "Use a new card"
+    },
+    "reads": [
+      [
+        "orders",
+        "ORD-482"
+      ],
+      [
+        "payments",
+        "PAY-71"
+      ],
+      [
+        "attempts",
+        "ATT-03"
+      ],
+      [
+        "handbook",
+        "D54"
+      ]
+    ],
+    "seconds": 36.532387513667345
+  },
+  "tool": {
+    "name": "explain_decline",
+    "description": "Use only: explain why an order was declined and what the customer should do, using the latest payment attempt for an order ID. Returns: reason and fix. Not for: payment ID alone, older attempts or refunds.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "order"
+      ],
+      "additionalProperties": false
+    },
+    "program": [
+      [
+        "read",
+        "step1",
+        "shop__payment_for_order",
+        {
+          "order": "args.order"
+        }
+      ],
+      [
+        "read",
+        "step2",
+        "shop__latest_attempt",
+        {
+          "payment": "step1.payment"
+        }
+      ],
+      [
+        "read",
+        "step3",
+        "shop__bank_code",
+        {
+          "attempt": "step2.attempt"
+        }
+      ],
+      [
+        "read",
+        "step4",
+        "shop__explain_code",
+        {
+          "code": "step3.code"
+        }
+      ],
+      [
+        "return",
+        {
+          "reason": "step4.reason",
+          "fix": "step4.fix"
+        }
+      ]
+    ]
+  },
+  "refs": {
+    "step1_order": "args.order",
+    "step2_payment": "step1.payment",
+    "step3_attempt": "step2.attempt",
+    "step4_code": "step3.code",
+    "step5_reason": "step4.reason",
+    "step5_fix": "step4.fix"
+  },
+  "compile_seconds": 6.259085556492209,
+  "pairs": [
+    {
+      "direct": {
+        "menu": [
+          "shop__payment_for_order",
+          "shop__latest_attempt",
+          "shop__bank_code",
+          "shop__explain_code",
+          "search_tools",
+          "call_saved"
+        ],
+        "prompt": "Why was order ORD-482 declined? What should the customer do? Return only JSON with reason and fix, exactly as recorded.",
+        "turns": [
+          {
+            "model_end": 6.452785540372133,
+            "usage": {
+              "completion_tokens": 27,
+              "prompt_tokens": 680,
+              "total_tokens": 707,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "shop__payment_for_order",
+            "args": {
+              "order": "ORD-482"
+            },
+            "id": "IUAHjq4c6IHEIHkvhOTkWJGXHYVQ1yA3",
+            "result": {
+              "payment": "PAY-71"
+            },
+            "end": 6.462414352223277
+          },
+          {
+            "model_end": 13.427038768306375,
+            "usage": {
+              "completion_tokens": 25,
+              "prompt_tokens": 728,
+              "total_tokens": 753,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "shop__latest_attempt",
+            "args": {
+              "payment": "PAY-71"
+            },
+            "id": "dEi6cRJTHMCs0rfiPNCtFnqdlNSlx4E7",
+            "result": {
+              "attempt": "ATT-03"
+            },
+            "end": 13.435454163700342
+          },
+          {
+            "model_end": 20.789247911423445,
+            "usage": {
+              "completion_tokens": 25,
+              "prompt_tokens": 774,
+              "total_tokens": 799,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "shop__bank_code",
+            "args": {
+              "attempt": "ATT-03"
+            },
+            "id": "yDXgkgvsiQc5XF2UfjhfJLLQUpcwSFX5",
+            "result": {
+              "code": "D54"
+            },
+            "end": 20.797333505004644
+          },
+          {
+            "model_end": 28.370265102013946,
+            "usage": {
+              "completion_tokens": 24,
+              "prompt_tokens": 819,
+              "total_tokens": 843,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "shop__explain_code",
+            "args": {
+              "code": "D54"
+            },
+            "id": "ACue97fAtmcCLKN7v6gOvaF3fFwiiFqa",
+            "result": {
+              "reason": "Card expired",
+              "fix": "Use a new card"
+            },
+            "end": 28.378923658281565
+          },
+          {
+            "model_end": 37.36488069035113,
+            "usage": {
+              "completion_tokens": 17,
+              "prompt_tokens": 871,
+              "total_tokens": 888,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "answer": {
+              "reason": "Card expired",
+              "fix": "Use a new card"
+            }
+          }
+        ],
+        "answer": {
+          "reason": "Card expired",
+          "fix": "Use a new card"
+        },
+        "reads": [
+          [
+            "orders",
+            "ORD-482"
+          ],
+          [
+            "payments",
+            "PAY-71"
+          ],
+          [
+            "attempts",
+            "ATT-03"
+          ],
+          [
+            "handbook",
+            "D54"
+          ]
+        ],
+        "seconds": 37.36488069035113
+      },
+      "saved": {
+        "menu": [
+          "shop__payment_for_order",
+          "shop__latest_attempt",
+          "shop__bank_code",
+          "shop__explain_code",
+          "search_tools",
+          "call_saved",
+          "explain_decline"
+        ],
+        "prompt": "Why was order ORD-482 declined? What should the customer do? Return only JSON with reason and fix, exactly as recorded.",
+        "turns": [
+          {
+            "model_end": 7.343663033097982,
+            "usage": {
+              "completion_tokens": 25,
+              "prompt_tokens": 780,
+              "total_tokens": 805,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "explain_decline",
+            "args": {
+              "order": "ORD-482"
+            },
+            "id": "h3jK2IgTTOxKWEQDsG1Z0mZDUQxanWjQ",
+            "result": {
+              "reason": "Card expired",
+              "fix": "Use a new card"
+            },
+            "end": 7.3756214044988155
+          },
+          {
+            "model_end": 15.018032995983958,
+            "usage": {
+              "completion_tokens": 17,
+              "prompt_tokens": 833,
+              "total_tokens": 850,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "answer": {
+              "reason": "Card expired",
+              "fix": "Use a new card"
+            }
+          }
+        ],
+        "answer": {
+          "reason": "Card expired",
+          "fix": "Use a new card"
+        },
+        "reads": [
+          [
+            "orders",
+            "ORD-482"
+          ],
+          [
+            "payments",
+            "PAY-71"
+          ],
+          [
+            "attempts",
+            "ATT-03"
+          ],
+          [
+            "handbook",
+            "D54"
+          ]
+        ],
+        "seconds": 15.018032995983958
+      }
+    },
+    {
+      "saved": {
+        "menu": [
+          "shop__payment_for_order",
+          "shop__latest_attempt",
+          "shop__bank_code",
+          "shop__explain_code",
+          "search_tools",
+          "call_saved",
+          "explain_decline"
+        ],
+        "prompt": "Why was order ORD-482 declined? What should the customer do? Return only JSON with reason and fix, exactly as recorded.",
+        "turns": [
+          {
+            "model_end": 7.396038327366114,
+            "usage": {
+              "completion_tokens": 25,
+              "prompt_tokens": 780,
+              "total_tokens": 805,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "explain_decline",
+            "args": {
+              "order": "ORD-482"
+            },
+            "id": "DeY9dbdxSqpGgw0RLLsOO0uG1WgEO7Ge",
+            "result": {
+              "reason": "Insufficient funds",
+              "fix": "Add funds"
+            },
+            "end": 7.426396116614342
+          },
+          {
+            "model_end": 14.856802880764008,
+            "usage": {
+              "completion_tokens": 16,
+              "prompt_tokens": 832,
+              "total_tokens": 848,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "answer": {
+              "reason": "Insufficient funds",
+              "fix": "Add funds"
+            }
+          }
+        ],
+        "answer": {
+          "reason": "Insufficient funds",
+          "fix": "Add funds"
+        },
+        "reads": [
+          [
+            "orders",
+            "ORD-482"
+          ],
+          [
+            "payments",
+            "PAY-71"
+          ],
+          [
+            "attempts",
+            "ATT-04"
+          ],
+          [
+            "handbook",
+            "D51"
+          ]
+        ],
+        "seconds": 14.856802880764008
+      },
+      "direct": {
+        "menu": [
+          "shop__payment_for_order",
+          "shop__latest_attempt",
+          "shop__bank_code",
+          "shop__explain_code",
+          "search_tools",
+          "call_saved"
+        ],
+        "prompt": "Why was order ORD-482 declined? What should the customer do? Return only JSON with reason and fix, exactly as recorded.",
+        "turns": [
+          {
+            "model_end": 6.829474408179522,
+            "usage": {
+              "completion_tokens": 27,
+              "prompt_tokens": 680,
+              "total_tokens": 707,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "shop__payment_for_order",
+            "args": {
+              "order": "ORD-482"
+            },
+            "id": "l3NkPWKcC2N2uD3Kf3MRgZKE0PPSocnN",
+            "result": {
+              "payment": "PAY-71"
+            },
+            "end": 6.838575456291437
+          },
+          {
+            "model_end": 13.745600763708353,
+            "usage": {
+              "completion_tokens": 25,
+              "prompt_tokens": 728,
+              "total_tokens": 753,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "shop__latest_attempt",
+            "args": {
+              "payment": "PAY-71"
+            },
+            "id": "GSM1MXzILnJLKFL4HBz3lyCgo4xDoifP",
+            "result": {
+              "attempt": "ATT-04"
+            },
+            "end": 13.75493205152452
+          },
+          {
+            "model_end": 21.040509164333344,
+            "usage": {
+              "completion_tokens": 25,
+              "prompt_tokens": 774,
+              "total_tokens": 799,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "shop__bank_code",
+            "args": {
+              "attempt": "ATT-04"
+            },
+            "id": "WmChYtstFFjyMXDlH8fY4iX5HxCUz12Y",
+            "result": {
+              "code": "D51"
+            },
+            "end": 21.048905067145824
+          },
+          {
+            "model_end": 28.916967406868935,
+            "usage": {
+              "completion_tokens": 24,
+              "prompt_tokens": 819,
+              "total_tokens": 843,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "name": "shop__explain_code",
+            "args": {
+              "code": "D51"
+            },
+            "id": "KTqD6nmgO1VQPoGnUHKXubf5zLQlLyqx",
+            "result": {
+              "reason": "Insufficient funds",
+              "fix": "Add funds"
+            },
+            "end": 28.925821295008063
+          },
+          {
+            "model_end": 36.50557523407042,
+            "usage": {
+              "completion_tokens": 16,
+              "prompt_tokens": 870,
+              "total_tokens": 886,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "answer": {
+              "reason": "Insufficient funds",
+              "fix": "Add funds"
+            }
+          }
+        ],
+        "answer": {
+          "reason": "Insufficient funds",
+          "fix": "Add funds"
+        },
+        "reads": [
+          [
+            "orders",
+            "ORD-482"
+          ],
+          [
+            "payments",
+            "PAY-71"
+          ],
+          [
+            "attempts",
+            "ATT-04"
+          ],
+          [
+            "handbook",
+            "D51"
+          ]
+        ],
+        "seconds": 36.50557523407042
+      }
+    }
+  ],
+  "narrow": {
+    "menu": [
+      "shop__payment_for_order",
+      "shop__latest_attempt",
+      "shop__bank_code",
+      "shop__explain_code",
+      "search_tools",
+      "call_saved",
+      "explain_decline"
+    ],
+    "prompt": "What is the payment ID for order ORD-482? Only return JSON with the payment field. No attempt or decline details.",
+    "turns": [
+      {
+        "model_end": 7.508115084841847,
+        "usage": {
+          "completion_tokens": 27,
+          "prompt_tokens": 779,
+          "total_tokens": 806,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "name": "shop__payment_for_order",
+        "args": {
+          "order": "ORD-482"
+        },
+        "id": "PX7cTCmI7cvvFKxvkcjeUxo29rgPZ6nZ",
+        "result": {
+          "payment": "PAY-71"
+        },
+        "end": 7.516944060102105
+      },
+      {
+        "model_end": 14.470163675025105,
+        "usage": {
+          "completion_tokens": 10,
+          "prompt_tokens": 827,
+          "total_tokens": 837,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "answer": {
+          "payment": "PAY-71"
+        }
+      }
+    ],
+    "answer": {
+      "payment": "PAY-71"
+    },
+    "reads": [
+      [
+        "orders",
+        "ORD-482"
+      ]
+    ],
+    "seconds": 14.470163675025105
+  }
+}

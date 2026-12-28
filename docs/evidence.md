@@ -2,7 +2,9 @@
 
 ## This release
 
-`sh demo.sh` exercises the installed CLI, the Python MCP SDK and a synthetic CI server. A script makes the calls and supplies a fixed candidate at the compiler boundary. The validator checks the candidate against the actual recorded reads, their arguments and the resulting answer. Restarting and changing only the build pointer distinguishes a fresh lookup from a cached answer. Revocation is tested in the running session.
+`sh demo.sh` runs the [agent trace walkthrough](../examples/decline/). This replays model decisions and timings while executing fresh synthetic reads, trace validation, registration and tool dispatch. Use `--live` with a local model to collect new times. Its constrained binding step is specific to the example, not the stock Opus compiler.
+
+`sh demo.sh ci` exercises the installed CLI, the Python MCP SDK and a synthetic CI server. A script makes the calls and supplies a fixed candidate at the compiler boundary. The validator checks the candidate against the actual recorded reads, their arguments and the resulting answer. Restarting and changing only the build pointer distinguishes a fresh lookup from a cached answer. Revocation is tested in the running session.
 
 The `records` tests add a different failure: the parent returns an unapproved ID in a row the program would not use. Ordinary, saved and searched calls reject it before following a reference. That protection requires an explicit finite policy. The tests do not establish protection from a malicious server.
 
