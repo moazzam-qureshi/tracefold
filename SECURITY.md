@@ -17,3 +17,9 @@ LanceDB stores programs, descriptions and search data under the private project 
 `tracefold setup-search` fetches only the pinned tokenizer and quantized ONNX model from Hugging Face and verifies their sizes and SHA-256 digests. Normal search uses local data. Treat manually supplied model directories as trusted code.
 
 `tracefold export` writes a new file, not a network request. Inspect names, paths inside the program, descriptions and parameter schemas for sensitive information before sharing. A checksum is not a signature. Only import files from sources you trust. Matching schemas do not guarantee matching semantics. A program can pass one read’s result to another server, and an import test makes real requests even if you later decline registration. Review every destination and limit grants first. A successful test covers one input only.
+
+## Composing tools (development branch)
+
+The local proposal contains the top-level calls, their arguments and results, saved tool descriptions, input schemas and dependency fingerprints. Child internals are not expanded. Check the original approved tools and their read scopes before approving a combination: data returned by one tool may flow into a different server. Follow the same review process as for ordinary tools. A single witnessed trace proves neither the intended meaning nor the safety of all possible inputs.
+
+Every invocation resolves the saved programs under the current grant and verifies their fingerprints before the first read. Each underlying request still goes through the normal permission and result checks. Revoking the grant stops subsequent requests, not a read already in flight. A missing or changed dependency is not silently replaced by another tool with a similar name. Only straight-line reads can be combined. Compositions are not portable.

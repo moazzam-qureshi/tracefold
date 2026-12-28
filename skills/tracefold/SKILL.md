@@ -39,6 +39,8 @@ The CLI includes the LanceDB registry. If help lacks `setup-search`, offer to up
 
 Use `{"decision":"skip"}` and nothing else for sensitive, failed, incomplete, one-off, trivial or already covered work. No extra reads for nomination. Keep tasks separate. A pending ID is a local proposal, not a registered tool. Answer the user from the actual results.
 
+If the `finish` schema offers `compose`, use that decision instead of `nominate` for a **new** recurring task you just solved by combining a saved read with further saved or ordinary reads. Supply the same `task`, `inputs` and `answer` fields. Confirm the whole operation matches the request. Skip one saved call, loops, JavaScript, model decisions, or a relay without `compose` support. Never repeat or expand a saved call just to show its internals. Compositions need owner review like any new tool and stay within the project grant.
+
 ## Review and reuse
 
 Guide the owner through these commands in their own terminal. Never confirm on their behalf or expose a private trace in chat.
@@ -51,5 +53,5 @@ Guide the owner through these commands in their own terminal. Never confirm on t
 ## Find or transfer an approved tool
 
 - Outside the restricted session, `tracefold search 'task description'` lists candidates without running them. `--mode fts` searches keywords; `--mode vector` and `--mode hybrid` require the encoder. Check the returned mode and exclusions. A match is not permission.
-- If asked to share a read program, guide the owner through `tracefold export NAME FILE`. Have them inspect all fields for sensitive text. Never send the file, copy the registry or export a trace on their behalf. Model and JavaScript steps are not portable.
+- If asked to share a read program, guide the owner through `tracefold export NAME FILE`. Have them inspect all fields for sensitive text. Never send the file, copy the registry or export a trace on their behalf. Compositions, model steps and JavaScript steps are not portable.
 - In a trusted destination with compatible, independently granted reads, the owner runs `tracefold import FILE --inputs LOCAL.json` with local arguments (`{}` for a no-input tool). They must inspect the origin, bindings and data flow before allowing real local reads, then verify the result before registration. Never approve for them or expand permissions to make an import pass. Use `search_tools` in the relay after approval.

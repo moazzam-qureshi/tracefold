@@ -47,8 +47,8 @@ def wire(session):
                 dict(
                     protocolVersion=v if v in VERSIONS else VERSIONS[0],
                     capabilities={"tools": {}},
-                    serverInfo={"name": "tracefold", "version": "0.1.0a2"},
-                    instructions="Use tracefold-judgment before tasks. Saved tools are optional. Close each task with finish; skip anything sensitive.",
+                    serverInfo={"name": "tracefold", "version": "0.1.0a3.dev0"},
+                    instructions="Use tracefold-judgment before tasks. Saved tools are optional. Close each task with finish; skip anything sensitive or already covered. Use compose only for new repeatable combinations of saved and further reads.",
                 ),
             )
             phase = "init"

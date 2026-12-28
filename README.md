@@ -91,6 +91,14 @@ tracefold import decline.json --inputs inputs.json
 
 The recipient reviews the program, approves a test on their own data and checks the result before saving it. The file contains the program, descriptions, bindings and schema fingerprints. Review the text for private details. No trace, prior result or grant is attached. Only read programs travel in this alpha, not JavaScript or model decisions.
 
+## Let your agents build on saved tools
+
+Who’s on call for an incident? One saved tool maps the incident to its owning squad. Another checks the squad’s rotation. Once your agent uses both successfully, it can propose a single `incident_primary(incident)` tool. The next agent can choose it without knowing how your team organizes its rosters.
+
+On relays that offer `finish` → `compose`, review and compile the proposal as usual. The trace shows each saved call and its result, not its internal steps. Tracefold checks the original approvals and reads current records every time. The tool itself makes no model calls.
+
+This is available **from source on main**, not in the v0.1.0a2 download. In a separate environment, run `uv tool install .` from this checkout. Compositions stay within one grant. They support straight-line reads up to four tool levels and 32 underlying reads, without loops, JavaScript, model decisions or exporting the composition.
+
 ## Use it in your project
 
 The current alpha supports Claude Code and trusted local stdio MCP servers. The setup skill guides the agent through the commands below. The owner controls permissions and export approvals.

@@ -134,21 +134,24 @@ def dispatch(args):
             info["jev_key_path"] = str(choice_dir(p) / "jev.key")
         show(info)
     elif args.cmd == "search":
-        from .engine import declaration, registry
+        from .engine import available, declaration, registry
         from .models import managed
 
         p.check()
         require(bool(args.query.strip()))
         mode = args.mode
         if mode != "fts":
-            available = p.grant["options"].get("bge") or managed()
+            encoder_path = p.grant["options"].get("bge") or managed()
             if mode == "auto":
-                mode = "hybrid" if available else "fts"
-            elif not available:
+                mode = "hybrid" if encoder_path else "fts"
+            elif not encoder_path:
                 print("Run tracefold setup-search first.", file=sys.stderr)
                 raise ValueError("Missing encoder")
         show(
-            {"mode": mode, "tools": [declaration(r) for r in registry(p).search(args.query, mode)]}
+            {
+                "mode": mode,
+                "tools": [declaration(r) for r in available(registry(p), args.query, mode)],
+            }
         )
     elif args.cmd == "export":
         from .transfer import export_tool

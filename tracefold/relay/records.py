@@ -94,14 +94,19 @@ def _leaves(value):
         yield encode(value)
 
 
-def check_trace(project, packet):
+def check_trace(project, packet, resolved=()):
     if "records" not in project.grant["options"]:
         return
     inputs, results = set(), set()
     for event in packet["trace"]:
         if "read" in event:
-            rule = allowed_result(project, event["read"], event["args"])
-            check_result(rule, event["result"])
+            # A resolved saved call is a projection of already checked reads.
+            # Never accept a packet marker in place of a primitive's policy.
+            if event["read"] in resolved:
+                require(event["read"] not in project.grant["tools"])
+            else:
+                rule = allowed_result(project, event["read"], event["args"])
+                check_result(rule, event["result"])
             inputs.update(_leaves(event["args"]))
         results.update(_leaves(event["result"]))
     require(set(_leaves(packet["inputs"])) <= inputs)

@@ -28,7 +28,7 @@ def _contract(p, api):
 
 def export_tool(p, name):
     entry = registry(p).get(name)
-    require(entry["pin"] is None)
+    require(entry["pin"] is None and "dependencies" not in entry)
     api = entry["bindings"]
     plan = prepare(entry["tool"], api, None)
     body = dict(format=FORMAT, tool=plan.tool, bindings=api, schemas=_contract(p, api))
