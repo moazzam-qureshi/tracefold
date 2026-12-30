@@ -6,28 +6,26 @@ Let a large model work out the steps once. A smaller model can then call the sam
 
 [Run the demo](#run-the-demo) · [Install](#install) · [Codex](docs/codex.md) · [Claude Code](examples/relay/) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-## The PR merged. Did it ship?
+## Can a 1.7B model reuse a Codex run?
 
-Two cache fixes in `astral-sh/uv` had merged. Only one merge commit was in the history of the release on PyPI.
+Two fixes merged into `astral-sh/uv`. Which merge commits made it into the release on PyPI?
 
-[![Codex checks a uv PR against the release tag. A new session calls the saved tool on a different PR and gets the opposite answer.](docs/did-it-ship.gif)](https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0/did-it-ship.mp4)
+[![Codex checks a uv PR. Local Qwen3-1.7B chooses the saved check for a different PR. Code verifies the answer.](docs/did-it-ship.gif)](https://raw.githubusercontent.com/moazzam-qureshi/tracefold/main/docs/did-it-ship.mp4)
 
-For [#24005](https://github.com/astral-sh/uv/pull/24005), Codex looked up the published version on PyPI, fetched the PR's merge commit, resolved the release tag and compared the two commits on GitHub. **Yes.** The `0.14.0` tag was 17 commits ahead of the merge.
+**Codex worked out the steps** for [#24005](https://github.com/astral-sh/uv/pull/24005). It looked up the version on PyPI, fetched the PR merge commit, resolved the release tag and compared the two commits on GitHub. The `0.14.0` tag was 17 commits ahead. The merge was in.
 
-Codex nominated those calls. A separate Codex session proposed a program that takes a repo, package and PR number. Tracefold checked its calls, arguments and result against the trace before registering it locally.
+Codex nominated those calls. A separate Codex session proposed a tool that takes a repo, package and PR number. Tracefold validated it against the trace and registered it locally.
 
-For [#24198](https://github.com/astral-sh/uv/pull/24198), a fresh Codex session chose that tool without being told its name. **No.** This time the tag was 98 commits behind the merge.
+**Local Qwen3-1.7B got [#24198](https://github.com/astral-sh/uv/pull/24198).** Same question in two fresh sessions, no tool name in the prompt:
 
-| Same question about #24198 | Source or saved tool calls by Codex | Public API reads | CLI start to answer |
-| --- | ---: | ---: | ---: |
-| From scratch | 4 | 4 | 28.59 s |
-| With the saved tool | 1 | 4 | 19.18 s |
+| Tools available to Qwen | What Qwen did |
+| --- | --- |
+| Original tools | Passed the PR number `24198` as a release tag. The adapter rejected the call. |
+| Same tools plus the saved check | Chose the check with `astral-sh/uv`, `24198`, `uv`. One call ran four fresh reads. The release tag was **98 commits behind** the merge. |
 
-Tracefold ran all four reads again. It skipped the model round trips between them. The counts exclude relay controls like search and finish.
+Qwen got the evidence but still said “yes.” The demo computes the answer from GitHub’s `behind_by` field instead: **no**. For a version-only question, Qwen skipped the saved check and called PyPI directly.
 
-[Watch the MP4](https://github.com/moazzam-qureshi/tracefold/releases/download/v0.1.0/did-it-ship.mp4) · [Inspect the recording and program](examples/shipped/)
-
-One recorded pair, not a speed guarantee. Compilation took 10.05 s separately. Neither run includes setup, compilation or review. The video visualizes real calls at recording time. The check establishes Git ancestry, not whether a patch was backported, reverted or present in a binary.
+[Watch the video](https://raw.githubusercontent.com/moazzam-qureshi/tracefold/main/docs/did-it-ship.mp4) · [Inspect the model calls and failures](examples/shipped/qwen.json) · [Run with local Qwen](examples/shipped/#run-local-qwen)
 
 ## Run the demo
 
@@ -39,7 +37,7 @@ cd tracefold
 sh demo.sh
 ```
 
-The demo uses recorded Codex decisions and public responses. You don't need a model login or API key. Dependency installation may need network access. The demo doesn't grant access to your project.
+The default demo replays recorded Codex and Qwen choices against public snapshots. You don't need a model login or API key. Dependency installation may need network access. The demo doesn't grant access to your project.
 
 For a [local Qwen example](examples/decline/), run `sh demo.sh decline`. For the [MCP SDK and revocation check](examples/relay/), run `sh demo.sh ci`.
 

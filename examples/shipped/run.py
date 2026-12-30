@@ -1,4 +1,4 @@
-"""Did it ship? Replay Codex's recorded choices through the installed Tracefold relay."""
+"""Did it ship? Replay Codex → Qwen3-1.7B or run your own local receiver."""
 
 import argparse
 import asyncio
@@ -7,7 +7,8 @@ import os
 import subprocess
 import sys
 import tempfile
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
@@ -72,7 +73,67 @@ def verdict(number, answer):
     return contains
 
 
-async def replay(home, refresh):
+def menu_for(tools):
+    return [
+        dict(
+            type="function",
+            function=dict(name=t.name, description=t.description, parameters=t.inputSchema),
+        )
+        for t in tools
+        if t.name != "finish"
+    ]
+
+
+def infer(settings, messages, tools):
+    # Opt-in, fixed loopback destination. No proxies, redirects, or inherited credentials.
+    data = json.dumps(dict(settings, messages=messages, tools=tools)).encode()
+    with closing(HTTPConnection("127.0.0.1", 18849, timeout=150)) as conn:
+        conn.request("POST", "/v1/chat/completions", data, {"Content-Type": "application/json"})
+        reply = conn.getresponse()
+        if reply.status != 200:
+            raise RuntimeError(f"Local llama-server: HTTP {reply.status}")
+        return json.loads(reply.read(262144))["choices"][0]["message"]
+
+
+async def choose(client, evidence, arm, live):
+    trial = evidence["original"][arm]
+    tools = menu_for((await client.list_tools()).tools)
+    expected = evidence["tools"][:-1] if arm == "raw" else evidence["tools"]
+    assert same(tools, expected)
+    if live:
+        messages = [
+            dict(role="system", content=evidence["original"]["system"]),
+            dict(role="user", content=trial["prompt"]),
+        ]
+        try:
+            response = infer(evidence["settings"], messages, tools)
+        except (OSError, ValueError, KeyError, TypeError, IndexError, HTTPException) as exc:
+            raise RuntimeError("Check the local llama-server on 127.0.0.1:18849.") from exc
+    else:
+        response = trial["messages"][0]
+    calls = response.get("tool_calls") or []
+    if len(calls) != 1 or calls[0]["function"]["name"] not in {
+        t["function"]["name"] for t in tools
+    }:
+        raise RuntimeError("Expected a single available tool. No scripted fallback.")
+    choice = calls[0]
+    fn = choice["function"]
+    args = json.loads(fn["arguments"])
+    print("  Qwen chose", fn["name"], ascii(args), flush=True)
+    result = await client.call_tool(fn["name"], args)
+    if result.isError:
+        print("  Rejected by the adapter. No result.")
+        return fn["name"], args, None
+    value = json.loads(result.content[0].text)
+    if not live:
+        received = trial["messages"][1]
+        assert received["role"] == "tool" and received["tool_call_id"] == choice["id"]
+        assert same(json.loads(received["content"]), value)
+    await call(client, "finish", {"decision": "skip"})
+    return fn["name"], args, value
+
+
+async def replay(home, refresh, live):
     os.environ.clear()
     os.environ.update(
         HOME=str(home), PATH=os.defpath, LANCEDB_DISABLE_TELEMETRY="true", HF_HUB_OFFLINE="1"
@@ -89,7 +150,14 @@ async def replay(home, refresh):
     audit = folder / "audit.jsonl"
 
     print("Did the release tag contain the PR merge?  astral-sh/uv")
-    print("Recorded sources and Codex decisions | real Tracefold execution | no inference")
+    evidence = json.loads((HERE / "qwen.json").read_text())
+    trials = evidence["original"]
+    assert trials["raw"]["prompt"] == trials["offered"]["prompt"] == trials["task"]
+    print("Codex → Qwen3-1.7B | Recorded Codex trace | real Tracefold execution")
+    if live:
+        print("Local model choices |", "live public reads" if refresh else "recorded reads")
+    else:
+        print("Recorded sources and Qwen choices | no inference")
     print("\n1. Replay the original lookups")
     reads.write_text(json.dumps(capture))
     async with session(params) as client:
@@ -103,9 +171,24 @@ async def replay(home, refresh):
     packet = review(project, pending["pending"])
     assert same(packet["trace"], capture)
     before = verdict(packet["inputs"]["number"], packet["answer"])
+    print("\n2. Qwen with the original tools:", trials["task"])
+    reads.write_text(json.dumps(trials["offered"]["reads"]))
+    if live and refresh:
+        (folder / "refresh").touch()
+    async with session(params) as client:
+        first, args, value = await choose(client, evidence, "raw", live)
+        if not live:
+            assert (
+                first == "web__tag_commit"
+                and args == {"repo": "astral-sh/uv", "tag": "24198"}
+                and value is None
+            )
+            print('  tag_commit(tag="24198"): the PR number is not a release tag.')
+        elif value is not None:
+            print("  First lookup returned:", ascii(value))
     register(project, pending["pending"], plan)
     assert same(registry(project).get(name)["tool"], plan)
-    print(f"\n2. Validated against the trace.\n   Registered: {name}")
+    print(f"\n3. Validated against the Codex trace.\n   Registered: {name}")
     for _, _, tool, bindings in plan["program"][:-1]:
         links = [
             f"{key} = {value}" for key, value in bindings.items() if not value.startswith("args.")
@@ -113,48 +196,66 @@ async def replay(home, refresh):
         if links:
             print(f"   {tool.removeprefix('web__')}: {', '.join(links)}")
 
-    print(f"\n3. New relay process, same tool, different PR: #{reuse['args']['number']}")
-    reads.write_text(json.dumps(record["inside"]))
+    print("\n4. Same question, original tools plus the saved check")
 
-    async def invoke():
-        async with session(params) as client:
-            assert name == reuse["read"] and name in {
-                t.name for t in (await client.list_tools()).tools
-            }
-            answer = await call(client, name, reuse["args"])
-            await call(client, "finish", {"decision": "skip"})
-            return answer
+    def history():
+        return [json.loads(row) for row in audit.read_text().splitlines()]
 
-    answer = await invoke()
-
-    events = [json.loads(row) for row in audit.read_text().splitlines()]
-    assert same(events, capture + record["inside"])
-    assert same(answer, reuse["result"])
-    inside = events[len(capture) :]
-    print(
-        f"  1 saved call, {len(inside)} source reads: "
-        + " -> ".join(step["read"].removeprefix("web__") for step in inside)
+    start = len(history())
+    if not live:
+        assert same(history(), capture)
+    async with session(params) as client:
+        selected, args, answer = await choose(client, evidence, "offered", live)
+    if selected != name or not same(args, reuse["args"]) or answer is None:
+        raise RuntimeError(
+            "No verified transfer: the model did not use the saved check as recorded."
+        )
+    inside = history()[start:]
+    assert same([s["read"] for s in inside], [s["read"] for s in capture])
+    release, pull, tag, comparison = inside
+    assert release["args"] == {"package": args["package"]}
+    assert pull["args"] == {"repo": args["repo"], "number": args["number"]}
+    assert tag["args"] == {"repo": args["repo"], "tag": release["result"]["version"]}
+    assert comparison["args"] == dict(
+        repo=args["repo"], base=pull["result"]["merge_sha"], head=tag["result"]["sha"]
     )
-    after = verdict(reuse["args"]["number"], answer)
-    assert before and not after
-    print("\nPASS: both traces and the six returned fields match the recording.")
-    times = record["recorded_seconds"]
-    print(
-        f"Recorded Codex times for #{reuse['args']['number']}: {times['baseline']:.2f}s direct, {times['reuse']:.2f}s saved."
+    assert same(
+        answer,
+        dict(
+            version=release["result"]["version"],
+            merge_sha=pull["result"]["merge_sha"],
+            release_sha=tag["result"]["sha"],
+            **comparison["result"],
+        ),
     )
-    print(f"One pair, not a benchmark. Compilation ({times['compiler']:.2f}s) and review excluded.")
-
-    if refresh:
-        print("\n4. Live public sources: PyPI and GitHub (no inference)", flush=True)
+    if not (live and refresh):
+        assert same(inside, trials["offered"]["reads"]) and same(answer, reuse["result"])
+    print(f"  1 saved call, {len(inside)} source reads:")
+    for step in inside:
+        show_read(step)
+    print("  The demo computes the verdict from Git history, not model prose:")
+    after = verdict(args["number"], answer)
+    if not live:
+        assert before and not after
+        prose = trials["offered"]["messages"][2]["content"]
+        assert prose.startswith("Yes,")
+        print(f"  Qwen's recorded reply (wrong verdict): {prose}")
+    print("\n5. Narrow control:", trials["version"]["prompt"])
+    start = len(history())
+    async with session(params) as client:
+        chosen, args, value = await choose(client, evidence, "version", live)
+    if chosen != "web__pypi_latest" or args != {"package": "uv"} or value is None:
+        raise RuntimeError("Model did not take the narrow path.")
+    assert same(history()[start:], [dict(read=chosen, args=args, result=value)])
+    print("  version only: web__pypi_latest →", value["version"])
+    print("PASS: checked tool selection and underlying reads; verdict rendered by code.")
+    if refresh and not live:
+        print("\n6. Live public sources, recorded call (no inference)", flush=True)
         (folder / "refresh").touch()
-        try:
-            latest = await invoke()
-        except* RuntimeError:
-            raise SystemExit(
-                "Public refresh failed. Check connectivity, tag format and API limits."
-            ) from None
-        live = [json.loads(row) for row in audit.read_text().splitlines()[len(events) :]]
-        assert [x["read"] for x in live] == [x["read"] for x in inside]
+        async with session(params) as client:
+            latest = await call(client, name, reuse["args"])
+            await call(client, "finish", {"decision": "skip"})
+        assert [x["read"] for x in history()[start + 1 :]] == [x["read"] for x in inside]
         verdict(reuse["args"]["number"], latest)
 
 
@@ -163,8 +264,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--refresh", action="store_true", help="also check #24198 against PyPI and GitHub now"
     )
+    parser.add_argument(
+        "--qwen",
+        action="store_true",
+        help="fresh first choices via llama-server on 127.0.0.1:18849; no model paraphrase",
+    )
     options = parser.parse_args()
     if not __debug__:
         raise SystemExit("Run without -O to keep replay checks enabled.")
     with tempfile.TemporaryDirectory() as root:
-        asyncio.run(replay(Path(root).resolve(), options.refresh))
+        asyncio.run(replay(Path(root).resolve(), options.refresh, options.qwen))

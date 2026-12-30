@@ -2,7 +2,7 @@
 
 ## This release
 
-`sh demo.sh` replays the [uv PR check](../examples/shipped/) with recorded public responses and Codex decisions. The recorded sessions used a dedicated MCP harness, not a timing test of the packaged launcher or Jev ranking. The two clocks compare the same second PR, not the capture PR. They exclude setup, compilation and human review. Live APIs can change after the recording.
+`sh demo.sh` replays the [uv PR check](../examples/shipped/) with Codex as the source agent and local Qwen3-1.7B as the receiver. Qwen selected the saved check but misinterpreted its result. The demo derives the verdict from verified comparison fields. `sh demo.sh shipped --qwen --refresh` makes new local tool choices and public reads using the recorded Codex program. This tests a Python MCP client, not native Qwen integration, Jev ranking or speed. The earlier Codex-only pair is separate.
 
 `sh demo.sh decline` runs the [agent trace walkthrough](../examples/decline/). This replays model decisions and timings while executing fresh synthetic reads, trace validation, registration and tool dispatch. Use `--live` with a local model to collect new times. Its constrained binding step is specific to the example, not the stock Opus compiler.
 

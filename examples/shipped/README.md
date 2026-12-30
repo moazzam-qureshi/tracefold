@@ -1,15 +1,15 @@
-# Did that PR ship in uv?
+# Did that PR ship in uv? Codex → Qwen3-1.7B
 
-Before upgrading CI, check whether the release tag contains a PR's merge commit. In the [recorded run](../../docs/did-it-ship.mp4), Codex worked this out for [#24005](https://github.com/astral-sh/uv/pull/24005). A new Codex session chose the saved tool for [#24198](https://github.com/astral-sh/uv/pull/24198). The answer changed.
+Codex checked [#24005](https://github.com/astral-sh/uv/pull/24005). Local Qwen got a different PR, [#24198](https://github.com/astral-sh/uv/pull/24198). Qwen saw the tool in its menu, but the prompt did not name it or include the first conversation. [Watch the recorded calls](../../docs/did-it-ship.mp4).
 
-From the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/) installed:
+From the repository root on Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```sh
 sh demo.sh                    # replay, no API key or model
-sh demo.sh shipped --refresh  # replay, then check #24198 against public APIs now
+sh demo.sh shipped --refresh  # replay, then fetch current public evidence for #24198
 ```
 
-The launcher installs this checkout and the MCP SDK in an isolated Python 3.12 environment. The first install may need network access. With Python and dependencies cached, use `UV_OFFLINE=1 sh demo.sh` for a fully offline run. The project, grants, audit log and saved tool live in a temporary home and are removed on exit.
+The launcher installs this checkout and the MCP SDK in an isolated Python 3.12 environment. The first install may need network access. With dependencies cached, `UV_OFFLINE=1 sh demo.sh` runs offline. The project, grants, audit log and saved tool live in a temporary home.
 
 ## What to look for
 
@@ -25,15 +25,44 @@ This checks Git ancestry, not backports, reverts or the contents of a wheel. A n
 ## What runs again
 
 1. [The replay](run.py) starts the installed Tracefold relay, makes the four original MCP reads and submits Codex's recorded `finish` nomination for #24005. It checks the resulting trace, including arguments and responses.
-2. Tracefold validates the [unchanged compiler output](approved.json) against that trace and its six-field answer, registers the tool and checks the stored definition. The tag comes from `release.version`; the comparison uses `pull.merge_sha` and `tag.sha`.
-3. A new relay process exposes the tool. The replay makes the recorded saved call for #24198. It checks all four underlying reads in the [adapter](sources.py) log, the six result fields and the changed verdict. One saved call still requires four reads.
+2. Before registration the replay submits Qwen’s first call without the saved check. The adapter rejects `24198` as a release tag. Tracefold then validates the [unchanged compiler output](approved.json) against the Codex trace and its six-field answer, registers the tool and checks the stored definition. The tag comes from `release.version`; the comparison uses `pull.merge_sha` and `tag.sha`.
+3. In a new process the replay checks the model-visible schemas and uses the name and arguments from [Qwen’s actual call](qwen.json). It matches the recorded tool-call ID, the four underlying reads in the [adapter](sources.py) log, their bindings and the six fields given back to Qwen. The same saved tool stays visible for the version-only control. Qwen used one PyPI read instead.
 
-[Recording data](recording.json) contains the source reads, nomination, saved call and timings extracted from the CLI and adapter logs. The recorded model choices are inputs, not new inference. The replay grants only the four reads used; it does not rerun discovery, the baseline agent, compilation or human review.
+## Why code prints the verdict
 
-`--refresh` adds a third relay session with the same saved call. It makes unauthenticated HTTPS GETs to [PyPI](https://pypi.org/pypi/uv/json) and [GitHub](https://api.github.com/repos/astral-sh/uv/pulls/24198) for uv, #24198, the returned numeric tag and the two resolved commits. No redirects, arbitrary repositories or API keys. Rate limits, an unavailable API or a tag other than a lightweight `X.Y.Z` commit tag can stop the refresh. It never updates the bundled evidence. `UV_OFFLINE` controls installation, not these explicit reads.
+With the PR merge as base and the release as head, `behind_by == 0` means the release contains the merge. The demo checks the comparison status agrees. This is demo code, not a new field added to the [Codex program](approved.json).
 
-## Where the times came from
+Qwen chose the right tool but got the interpretation wrong. [Inspect all three development variants](qwen.json), including the exact prompts, menus, tool calls, results and model replies:
 
-On 28 December 2026, two fresh Codex CLI sessions (`gpt-6.3-astra`, low effort) answered the same #24198 prompt in **28.59 s** with ordinary reads and **19.18 s** with the saved tool. Both made four public requests. The clocks ran from CLI start through receipt of the final answer. A separate text-only Codex compiler used only the #24005 trace. Compilation (10.05 s), review and registration are outside both clocks. This is one pair on one host, not a speed or cost guarantee. The [GIF](../../docs/did-it-ship.gif) and MP4 visualize recorded events, not a screencast; the paired segment runs at 3×.
+- **Original:** Qwen used the PR number as a tag without the saved check. With the check it received the correct six fields and said “yes” despite `behind_by: 98`.
+- **Git rule added to both prompts:** without the check it used a SHA as the tag. With the check it said “NO” but reversed which commit was behind and left out the version.
+- **Rule plus JSON output request:** it still used a SHA as the tag without the check. With it, Qwen swapped the counts in its final answer. On a separate positive control it returned the correct three fields for #24005, the example Codex learned on. The positive control used a capture adapter that also allowed live reads for #24005.
 
-Run `python3 examples/shipped/test_shipped.py` to test the default command. The other demos are `sh demo.sh ci` ([relay smoke test](../relay/README.md)) and `sh demo.sh decline` ([synthetic store](../decline/README.md)). The original `--json` and `--live` flags still select the store demo; `--live` uses its local model, **not** public metadata.
+The comparison is about tool choice, not end-to-end free-text accuracy or speed. The capture stopped at the first rejected call. These are development trials on the same inputs, not a benchmark. The GIF and MP4 condense the original trial and shorten the prompts for readability.
+
+## Run local Qwen
+
+Use a trusted local llama.cpp server. The recording used `llama-server` build b12987, Qwen3-1.7B Q8_0 on CPU (GGUF SHA-256 `061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a`). The demo does not download the model. In one terminal:
+
+```sh
+llama-server -m /path/to/Qwen3-1.7B-Q8_0.gguf --alias Qwen3-1.7B-Q8_0 \
+  --host 127.0.0.1 --port 18849 -c 8192 -t 6 -np 1 --jinja \
+  --reasoning off --cache-ram 0 --no-webui --no-warmup
+```
+
+In another, from the checkout:
+
+```sh
+sh demo.sh shipped --qwen             # fresh choices, recorded source data
+sh demo.sh shipped --qwen --refresh   # fresh choices and public reads for the receiver
+```
+
+`--qwen` sends the original prompts and available tool schemas to the local chat completions endpoint. This Python MCP client asks for one first choice per condition (original menu, expanded menu, version only). It dispatches the model's actual choice, not a fallback. It does not ask the model to rewrite the result. A different choice can fail the demonstration. The four source tools, search and generic caller stay available; the host handles `finish`. No Jev filtering or Codex inference runs during playback or the local test.
+
+`--refresh` allows unauthenticated HTTPS reads to PyPI and GitHub for uv, #24198, the returned numeric tag and the resolved commits. It never updates the bundled evidence. Rate limits or a nonstandard tag can stop the run. `UV_OFFLINE` controls installation, not explicit API reads.
+
+## Provenance
+
+On 28 December 2026 Codex CLI (`gpt-6.3-astra`, low effort) used a dedicated MCP harness. A separate text-only Codex compiler saw the #24005 trace. [The earlier recording](recording.json) also contains a Codex-only baseline and reuse pair; its times are not Qwen’s. On 30 December, a local Qwen client used the v0.1.0 wheel and the unchanged program against public data. The [Qwen recording](qwen.json) stores the common tool list once: omit only its last entry for `raw`. The replay does not rerun nomination, compilation, human review or any model by default.
+
+Run `python3 examples/shipped/test_shipped.py` for the demo tests. The original `sh demo.sh --live` still selects the separate [store example](../decline/README.md).

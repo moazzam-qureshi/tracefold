@@ -18,6 +18,7 @@ class DidItShip(unittest.TestCase):
         )
         self.assertEqual(run.returncode, 0, run.stderr[-1000:])
         self.assertIn("--refresh", run.stdout)
+        self.assertIn("--qwen", run.stdout)
         self.assertIn("GitHub", run.stdout)
 
     def test_default_replays_recorded_reads_and_changes_verdict(self):
@@ -29,7 +30,11 @@ class DidItShip(unittest.TestCase):
         self.assertIn("pypi_latest(uv) -> 0.14.0", run.stdout)
         self.assertIn("pull_request(astral-sh/uv, 24005) -> dbf288d", run.stdout)
         self.assertIn("tag_commit(astral-sh/uv, 0.14.0) -> 5fa93ac", run.stdout)
-        self.assertIn("Recorded Codex times for #24198: 28.59s direct, 19.18s saved", run.stdout)
+        self.assertIn("Codex → Qwen3-1.7B", run.stdout)
+        self.assertIn('tag_commit(tag="24198")', run.stdout)
+        self.assertIn("wrong verdict", run.stdout)
+        self.assertIn("version only: web__pypi_latest", run.stdout)
+        self.assertIn("Qwen chose compare_merged_pr_to_latest_pypi_release", run.stdout)
         self.assertIn("#24005: YES (uv 0.14.0, 17 ahead, 0 behind)", run.stdout)
         self.assertIn("Registered: compare_merged_pr_to_latest_pypi_release", run.stdout)
         self.assertIn("#24198: NO (uv 0.14.0, 0 ahead, 98 behind)", run.stdout)
